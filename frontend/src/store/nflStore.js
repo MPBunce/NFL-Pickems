@@ -1,28 +1,21 @@
 import { defineStore } from 'pinia'
-import { authStore } from './authStore'
 import axios from "axios"
+import { yearStore } from './yearStore'
 
-const base_url = import.meta.env.VITE_API_URL;
-const this_year = import.meta.env.VITE_YEAR;
+const base_url = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 export const nflStore = defineStore('nflStore', {
-    state: () => {
-        return { 
-            standings: localStorage.getItem('nflStandings') ? JSON.parse(localStorage.getItem('nflStandings')) : null
-        }
-    },
+    state: () => ({ standings: null }),
     actions: {
-        async getStandings(){ 
-            var res
+        async getStandings(){
             try {
-                console.log(`${base_url}/v1/seasons/${this_year}`)
-                res = await axios.get(`${base_url}/v1/seasons/${this_year}`);
+                const res = await axios.get(`${base_url}/v1/seasons/${yearStore().year}`);
                 this.standings = res.data.teams;
-                localStorage.setItem('nflStandings', JSON.stringify(res.data));
             } catch (error) {
                 console.log("Error:", error.message);
+                this.standings = []
             }
-            return res.data.teams
+            return this.standings
         },
     }
 })

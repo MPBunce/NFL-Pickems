@@ -18,8 +18,12 @@ Utilized Vue,js Pinia and Tailwind-CSS for state managment
 
 ### Golang Backend
 
+Env Variables:
+- GOOGLE_CLIENT_ID (required, tokens are verified against it)
+- CORS_ORIGINS (optional, comma separated, defaults to the vite dev server)
+
 Run API Locally:
-	go run api/* -db="MongoUriHere"
+	GOOGLE_CLIENT_ID=... go run ./api -db="MongoUriHere"
 
 
 I Utilized 

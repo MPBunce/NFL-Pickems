@@ -4,18 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"strings"
-	"sort"
 	"github.com/julienschmidt/httprouter"
 	"go.mongodb.org/mongo-driver/bson"
-	"google.golang.org/api/idtoken"
+	"net/http"
+	"sort"
+	"strings"
 )
 
 func (app *application) lockinPicks(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 
-	tokenString := r.Header.Get("Authorization")
-	payload, err := idtoken.ParsePayload(tokenString)
+	payload, err := verifyToken(r)
 	if err != nil {
 		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]string{"error": "Error with google auth token"})
@@ -66,7 +64,7 @@ func (app *application) lockinPicks(w http.ResponseWriter, r *http.Request, ps h
 		json.NewEncoder(w).Encode(map[string]string{"error": "Bruh Error 2"})
 		return
 	}
-	if data != nil {
+	if len(data) > 0 {
 		w.WriteHeader(http.StatusBadRequest)
 		json.NewEncoder(w).Encode(map[string]string{"error": "You already locked in your picks for this year!"})
 		return
@@ -85,8 +83,7 @@ func (app *application) lockinPicks(w http.ResponseWriter, r *http.Request, ps h
 func (app *application) getPicks(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 
 	year := ps.ByName("year")
-	tokenString := r.Header.Get("Authorization")
-	payload, err := idtoken.ParsePayload(tokenString)
+	payload, err := verifyToken(r)
 	if err != nil {
 		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]string{"error": "Error with google auth token"})
@@ -113,7 +110,7 @@ func (app *application) getPicks(w http.ResponseWriter, r *http.Request, ps http
 		json.NewEncoder(w).Encode(map[string]string{"error": "Bruh Error"})
 		return
 	}
-	if data == nil {
+	if len(data) == 0 {
 		w.WriteHeader(http.StatusNotFound)
 		json.NewEncoder(w).Encode(map[string]string{"error": "data not found"})
 		return
@@ -125,12 +122,11 @@ func (app *application) getPicks(w http.ResponseWriter, r *http.Request, ps http
 
 func (app *application) picksStandings(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 
-	var userPicks []UserPicks;
-	var userProfile []UserProfile;
-	var seasonStandings []SeasonStandings;
-	year := ps.ByName("year");
+	var userPicks []UserPicks
+	var userProfile []UserProfile
+	var seasonStandings []SeasonStandings
+	year := ps.ByName("year")
 	filter := bson.D{}
-
 
 	collection := app.dbClient.Database("NFL-Pickems").Collection("UserProfile")
 	cursor, err := collection.Find(context.TODO(), filter)
@@ -154,7 +150,7 @@ func (app *application) picksStandings(w http.ResponseWriter, r *http.Request, p
 		json.NewEncoder(w).Encode(map[string]string{"error": "Bruh Error"})
 		return
 	}
-	if errTwo = cursorTwo.All(context.TODO(), &userPicks); err != nil {
+	if errTwo = cursorTwo.All(context.TODO(), &userPicks); errTwo != nil {
 		w.WriteHeader(http.StatusNotFound)
 		json.NewEncoder(w).Encode(map[string]string{"error": "Bruh Error"})
 		return
@@ -167,16 +163,20 @@ func (app *application) picksStandings(w http.ResponseWriter, r *http.Request, p
 		json.NewEncoder(w).Encode(map[string]string{"error": "Bruh Error"})
 		return
 	}
-	if errThree = cursorThree.All(context.TODO(), &seasonStandings); err != nil {
+	if errThree = cursorThree.All(context.TODO(), &seasonStandings); errThree != nil {
 		w.WriteHeader(http.StatusNotFound)
 		json.NewEncoder(w).Encode(map[string]string{"error": "Bruh Error"})
 		return
 	}
 
-	output := app.calcLeaderBoard(userPicks, userProfile, seasonStandings[0]);
+	if len(seasonStandings) == 0 {
+		w.WriteHeader(http.StatusNotFound)
+		json.NewEncoder(w).Encode(map[string]string{"error": "no standings for that year"})
+		return
+	}
+	output := app.calcLeaderBoard(userPicks, userProfile, seasonStandings[0])
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(output)
-
 
 }
 
@@ -202,7 +202,7 @@ func (app *application) confirmUser(subject string) bool {
 
 }
 
-func (app *application) calcLeaderBoard(userPicks []UserPicks, userProfiles []UserProfile,  seasonStandings SeasonStandings) []LeaderBoard {
+func (app *application) calcLeaderBoard(userPicks []UserPicks, userProfiles []UserProfile, seasonStandings SeasonStandings) []LeaderBoard {
 
 	var output []LeaderBoard
 
@@ -212,16 +212,11 @@ func (app *application) calcLeaderBoard(userPicks []UserPicks, userProfiles []Us
 		// Find the user's picks
 		for _, picks := range userPicks {
 			if picks.Id == user.Id { // Match user ID to their picks
-				fmt.Println("Processing picks for:", user.Name)
 				// Compare each pick with the actual standings
 				for _, pick := range picks.Picks {
-					fmt.Println("User Pick:", pick) 
 					for _, team := range seasonStandings.Teams {
 						// Normalize and compare team name, division, and ranking
-						if(strings.ToLower(strings.TrimSpace(team.Team)) == strings.ToLower(strings.TrimSpace(pick.Team))) && pick.DivisionRank == team.DivisionRank {
-							fmt.Println("works!")
-							fmt.Println("Pick Rank: ", pick.DivisionRank, "Standing Rank", team.DivisionRank)
-							fmt.Println(pick.DivisionRank == team.DivisionRank)
+						if (strings.ToLower(strings.TrimSpace(team.Team)) == strings.ToLower(strings.TrimSpace(pick.Team))) && pick.DivisionRank == team.DivisionRank {
 							score += 1
 						}
 

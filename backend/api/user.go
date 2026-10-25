@@ -8,24 +8,22 @@ import (
 
 	"github.com/julienschmidt/httprouter"
 	"go.mongodb.org/mongo-driver/bson"
-	"google.golang.org/api/idtoken"
 )
 
 func (app *application) getUser(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
 
-	tokenString := r.Header.Get("Authorization")
-	payload, err := idtoken.ParsePayload(tokenString)
+	payload, err := verifyToken(r)
 	if err != nil {
-		w.WriteHeader(http.StatusNotFound)
+		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]string{"error": "Error with google auth token"})
 		return
 	}
 
 	doc := UserProfile{
 		Id:         payload.Subject,
-		Email:      payload.Claims["email"].(string),
-		Name:       payload.Claims["name"].(string),
-		ProfilePic: payload.Claims["picture"].(string),
+		Email:      claim(payload, "email"),
+		Name:       claim(payload, "name"),
+		ProfilePic: claim(payload, "picture"),
 	}
 
 	var data []UserProfile

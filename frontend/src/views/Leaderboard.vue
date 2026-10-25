@@ -1,15 +1,19 @@
 <script setup>
     import { ref, onMounted, watch } from 'vue';
     import Navbar from '../components/Navbar.vue';
+    import { yearStore } from '../store/yearStore';
     import { leaderboardStore } from '../store/leaderboardStore';
 
     const leaderStore = leaderboardStore();
 
+    const years = yearStore();
     const sorted = ref([]);
 
     onMounted(async () => {
         const res = await leaderStore.getLeaderboard();
     });
+
+    watch(() => years.year, () => leaderStore.getLeaderboard());
 
     watch(() => leaderStore.leaderboard, (newPicks, oldPicks) => {
         sorted.value = leaderStore.leaderboard.map(item => {
@@ -40,7 +44,7 @@
 
         <div>
             <div class="text-center">
-                <h1 class="my-4 py-4 text-white text-2xl font-mono">2023 NFL Pickems leaderboard</h1>
+                <h1 class="my-4 py-4 text-white text-2xl font-mono">{{ years.year }} NFL Pickems Leaderboard</h1>
             </div>
 
             <div class="relative overflow-x-auto my-4 mx-4">

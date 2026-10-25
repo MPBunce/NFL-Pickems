@@ -1,27 +1,25 @@
 <script setup>
-
     import Navbar from '../components/Navbar.vue';
     import GoogleLogin from '../components/GoogleLogin.vue';
-
+    import logo from '../assets/NFL.png';
 </script>
 
-
 <template>
-
     <Navbar/>
 
-    <div class="flex flex-col items-center justify-center px-6 mx-auto lg:py-0">
-
-        <div class="w-full bg-neutral-800 mt-10 sm:max-w-md xl:p-0 bg-neutral-800 mt-48 rounded-2xl">
-            <div class="p-6 space-y-4 md:space-y-6 sm:p-8">
-                <h1 class="text-xl font-bold leading-tight text-center tracking-tight text-gray-900 md:text-2xl dark:text-white">
-                    Login With Google Auth!
-                </h1>
-                <div class="flex justify-center items-center h-24">
-                    <GoogleLogin/>                    
-                </div>
+    <main class="min-h-screen flex items-center justify-center px-4 pt-24 pb-12">
+        <div class="w-full max-w-md rounded-2xl bg-neutral-900 border border-neutral-800 shadow-2xl p-8 text-center">
+            <img :src="logo" alt="" class="w-16 mx-auto mb-4">
+            <h1 class="text-2xl font-bold text-white">Welcome to NFL Pickems</h1>
+            <p class="mt-2 text-neutral-400 text-sm">
+                Sign in with Google to lock in your divisional standings picks and join the leaderboard.
+            </p>
+            <div class="mt-8 flex justify-center">
+                <GoogleLogin/>
             </div>
+            <p class="mt-6 text-xs text-neutral-500">
+                We only use your Google name and photo to show you on the leaderboard.
+            </p>
         </div>
-    </div>
-
+    </main>
 </template>

@@ -3,9 +3,11 @@
     import { ref, onMounted } from 'vue';
     import { VueDraggableNext } from 'vue-draggable-next'
     import { picksStore } from '../store/picksStore'
+    import { yearStore } from '../store/yearStore'
 
 
     const picksInstance = picksStore()
+    const year = yearStore().year
 
     const props = defineProps({
         regularSeason: Array,
@@ -85,7 +87,7 @@
 
 
     const lockin = async () => {
-        const this_year = "2024"
+        const this_year = yearStore().year
         const lockin_array = []
         console.log("lockin")
         //AFC
@@ -175,10 +177,9 @@
         
         try{
 
-            const res = await picksInstance.lockInPicks(lockin_array)
-            
+            await picksInstance.lockInPicks(lockin_array)
         } catch (error){
-            console.log(error)
+            window.alert(error?.response?.data?.error || 'Could not lock in picks. Please try again.')
         }
 
     }
@@ -194,7 +195,7 @@
 <template>
 
     <div class="text-center my-4">
-        <h1 class="my-4 pt-4 text-white text-2xl font-mono">Lockin's your picks for the 2023 season!</h1>       
+        <h1 class="my-4 pt-4 text-white text-2xl font-mono">Lock in your picks for the {{ year }} season!</h1>       
         <button @click="lockin()" type="button" class="text-center rounded max-w-sm w-full bg-gradient-to-r from-green-400 to-blue-500 hover:from-pink-500 hover:to-yellow-500 text-white text-2xl uppercase font-bold shadow-md mx-auto p-5">
             <div>LOCKIN</div>
         </button>

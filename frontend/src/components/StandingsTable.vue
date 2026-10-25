@@ -18,7 +18,7 @@
 
 <template>
 
-  <div v-if="props.nflSeason != null" class="rounded mx-4">
+  <div v-if="props.nflSeason?.length" class="rounded mx-4">
     <div class="bg-neutral-900">
         <div class="">
             <h1 class="my-2 py-4 ml-4 text-white text-2xl">{{ props.nflSeason[0].division }}</h1>

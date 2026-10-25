@@ -1,106 +1,77 @@
 <script setup>
-
+    import { ref, onMounted } from 'vue';
+    import { useRoute } from 'vue-router';
     import router from '../router';
     import { authStore } from '../store/authStore';
-    import { ref, onMounted } from 'vue';
+    import { yearStore } from '../store/yearStore';
+    import logo from '../assets/NFL.png';
 
     const auth = authStore();
+    const route = useRoute();
+    const years = yearStore();
+    const open = ref(false);
+    onMounted(() => years.loadYears());
 
-    const toggleNav = () => {
-        const navContent = document.getElementById('nav-content');
-        if (navContent) {
-            navContent.classList.toggle('hidden');
-        }
-    };
-
-    onMounted(() => {
-        const navToggle = document.getElementById('nav-toggle');
-        if (navToggle) {
-            navToggle.onclick = toggleNav;
-        }
-    });
+    const links = [
+        { to: '/SeasonStandings', label: 'NFL Standings', name: 'SeasonStandings' },
+        { to: '/Leaderboard', label: 'Leaderboard', name: 'LeaderBoard' },
+    ];
 
     const logout = () => {
-        console.log("logout")
-        auth.logout()
-        router.push('/Login')
-    }
+        auth.logout();
+        open.value = false;
+        router.push('/Login');
+    };
 
+    const linkClass = (name) => [
+        'block px-3 py-2 rounded-md text-sm font-medium transition-colors',
+        route.name === name ? 'bg-neutral-700 text-white' : 'text-neutral-300 hover:bg-neutral-800 hover:text-white',
+    ];
 </script>
 
 <template>
+    <nav class="fixed top-0 inset-x-0 z-10 bg-neutral-900/95 backdrop-blur border-b border-neutral-800">
+        <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+            <router-link to="/" class="flex items-center gap-3 text-white text-xl font-semibold">
+                <img class="w-9" :src="logo" alt="">
+                NFL Pickems
+            </router-link>
 
-    <div class="bg-gray-400 font-sans leading-normal tracking-normal">
-        <nav class="flex items-center justify-between flex-wrap bg-neutral-800 p-6 fixed w-full z-10 top-0">
-            <div class="flex items-center flex-shrink-0 text-white mr-6">
-                <a class="text-white no-underline hover:text-white hover:no-underline" href="#">
-                    <span class="text-2xl pl-2 flex flex-row">
+            <button class="lg:hidden p-2 rounded text-neutral-300 hover:text-white" :aria-expanded="open"
+                    aria-label="Toggle menu" @click="open = !open">
+                <svg class="h-5 w-5 fill-current" viewBox="0 0 20 20"><path d="M0 3h20v2H0V3zm0 6h20v2H0V9zm0 6h20v2H0v-2z"/></svg>
+            </button>
 
-                        <a class="inline-block ">
-                            <router-link to="/" class="decoration-white text-white flex flex-row text-center">
-                                <img class="w-10 mx-2" src="../assets/NFL.png">
-                                <a class="pl-2 mt-2">NFL Pickems</a>                                    
-                            </router-link>
-                        </a>
+            <ul :class="[open ? 'flex' : 'hidden', 'lg:flex absolute lg:static top-16 inset-x-0 flex-col lg:flex-row lg:items-center gap-1 bg-neutral-900 lg:bg-transparent p-4 lg:p-0 border-b lg:border-0 border-neutral-800']">
+                <li v-if="auth.isAuthenticated">
+                    <router-link to="/SeasonPicks" :class="linkClass('SeasonPicks')" @click="open = false">My Picks</router-link>
+                </li>
+                <li v-for="l in links" :key="l.to">
+                    <router-link :to="l.to" :class="linkClass(l.name)" @click="open = false">{{ l.label }}</router-link>
+                </li>
 
+                <li class="lg:ml-2">
+                    <label class="sr-only" for="year-select">Season</label>
+                    <select id="year-select" :value="years.year" @change="years.setYear($event.target.value)"
+                            class="bg-neutral-800 text-neutral-200 text-sm rounded-md border border-neutral-700 px-2 py-1.5">
+                        <option v-for="y in years.years" :key="y" :value="y">{{ y }} Season</option>
+                    </select>
+                </li>
 
-                    </span>
-                </a>
-            </div>
-
-            <div class="block lg:hidden">
-                <button id="nav-toggle" class="flex items-center px-3 py-2 border rounded text-gray-500 border-gray-600 hover:text-white hover:border-white">
-                    <svg class="fill-current h-3 w-3" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><title>Menu</title><path d="M0 3h20v2H0V3zm0 6h20v2H0V9zm0 6h20v2H0v-2z"/></svg>
-                </button>
-            </div>
-
-            <div class="w-full flex-grow lg:flex lg:items-center lg:w-auto hidden lg:block pt-6 lg:pt-0" id="nav-content">
-                <ul class="list-reset lg:flex justify-end flex-1 items-center">
-
-                    <li class="mr-3 hover:border-l-2 lg:hover:border-l-0 lg:hover:border-b-2" v-if="!auth.token">
-                        <a class="inline-block py-2 px-4">
-                            <router-link to="/Login" :class="{'font-bold': $route.name === 'Login'}" class="text-white">Login</router-link>
-                        </a>
-                    </li>
-                    <!-- <li class="mr-3 hover:border-l-2 lg:hover:border-l-0 lg:hover:border-b-2" v-if="!auth.token">
-                        <a class="inline-block py-2 px-4">
-                            <router-link to="/Register" :class="{'font-bold': $route.name === 'Register'}" class="text-white">Register</router-link>
-                        </a>
-                    </li> -->
-                    <li class="mr-3 hover:border-l-2 lg:hover:border-l-0 lg:hover:border-b-2" v-if="auth.token">
-                        <a class="inline-block py-2 px-4">
-                            <router-link to="/SeasonPicks" :class="{'font-bold': $route.name === 'SeasonPicks'}" class="text-white">Season Picks</router-link>
-                        </a>
-                    </li>
-                    <!-- <li class="mr-3 hover:border-l-2 lg:hover:border-l-0 lg:hover:border-b-2" v-if="auth.token">
-                        <a class="inline-block py-2 px-4">
-                            <router-link to="/PlayoffsPicks" :class="{'font-bold': $route.name === 'PlayoffsPicks'}" class=" text-white">Playoff Picks</router-link>
-                        </a>
-                    </li> -->
-                    <li class="mr-3 hover:border-l-2 lg:hover:border-l-0 lg:hover:border-b-2">
-                        <a class="inline-block py-2 px-4">
-                            <router-link to="/SeasonStandings" :class="{'font-bold': $route.name === 'SeasonStandings'}" class="text-white">NFL Standings</router-link>
-                        </a>
-                    </li>
-                    <li class="mr-3 hover:border-l-2 lg:hover:border-l-0 lg:hover:border-b-2">
-                        <a class="inline-block py-2 px-4">
-                            <router-link to="/Leaderboard" :class="{'font-bold': $route.name === 'LeaderBoard'}" class="text-white">Picks Leaderboard</router-link>
-                        </a>
-                    </li>
-
-                    <li class="mr-16  rounded cursor max-w-10 text-center" v-if="auth.token">
-                        <button @click="logout" class="bg-blue-700 hover:bg-blue-500 text-white font-bold py-2 px-4 rounded-full">
-                            <a  class="text-white">Logout</a>
-                        </button>
-                    </li>
-                </ul>
-            </div>
-        </nav>
-
-        <!--Container-->
-        <div class="container shadow-lg mx-auto bg-white mt-24 md:mt-18">
-
+                <li v-if="auth.isAuthenticated" class="flex items-center gap-3 lg:ml-4">
+                    <img v-if="auth.user?.picture" :src="auth.user.picture" referrerpolicy="no-referrer" alt=""
+                         class="h-8 w-8 rounded-full">
+                    <span class="text-sm text-neutral-300">{{ auth.user?.name }}</span>
+                    <button @click="logout" class="px-4 py-1.5 rounded-full text-sm font-semibold text-white bg-blue-700 hover:bg-blue-500">
+                        Logout
+                    </button>
+                </li>
+                <li v-else class="lg:ml-4">
+                    <router-link to="/Login" class="px-4 py-1.5 rounded-full text-sm font-semibold text-white bg-blue-700 hover:bg-blue-500 inline-block"
+                                 @click="open = false">Login</router-link>
+                </li>
+            </ul>
         </div>
-    </div>
-
+    </nav>
+    <div class="h-16"></div>
 </template>

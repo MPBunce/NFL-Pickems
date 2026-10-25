@@ -1,34 +1,21 @@
 import { defineStore } from 'pinia'
 import axios from "axios"
+import { yearStore } from './yearStore'
 
-const base_url = import.meta.env.VITE_API_URL;
-const this_year = import.meta.env.VITE_YEAR;
+const base_url = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 export const leaderboardStore = defineStore('leaderboardStore', {
-    state: () => {
-
-        return { 
-            leaderboard: localStorage.getItem('leaderboard') ? JSON.parse(localStorage.getItem('leaderboard')) : null
-        }
-
-    },
+    state: () => ({ leaderboard: null }),
     actions: {
         async getLeaderboard() {
-
-
             try {
-                console.log(`${base_url}v1/leaderboard/${this_year}`)
-                const res = await axios.get(`${base_url}v1/leaderboard/${this_year}`)
-                console.log(res)
+                const res = await axios.get(`${base_url}/v1/leaderboard/${yearStore().year}`)
                 this.leaderboard = res.data
-                localStorage.setItem('leaderboard', JSON.stringify(res.data));
-                return res.data
-
             } catch (error) {
                 console.log(error);
+                this.leaderboard = []
             }
-
-            
+            return this.leaderboard
         }
     }
 })

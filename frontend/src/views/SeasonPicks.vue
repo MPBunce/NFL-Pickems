@@ -6,10 +6,12 @@
     import { ref, onMounted, watch } from 'vue';
     import { picksStore } from '../store/picksStore';
     import { nflStore } from '../store/nflStore';
+    import { yearStore } from '../store/yearStore';
 
     const picksStoreInstance = picksStore();
     const nflSeason = nflStore();
 
+    const years = yearStore();
     const show_ref = ref(false);
 
     const afcEast = ref(null);
@@ -39,6 +41,12 @@
 
         show_ref.value = true
 
+    });
+
+    watch(() => years.year, async () => {
+        show_ref.value = false
+        await Promise.all([picksStoreInstance.getPicks(), nflSeason.getStandings()])
+        show_ref.value = true
     });
 
     watch(() => picksStoreInstance.picks, (newPicks, oldPicks) => {
@@ -89,7 +97,10 @@
         <div v-if="show_ref">
             <div v-if="picksStoreInstance.picks == null || picksStoreInstance.picks.length < 1">
 
-                <PicksLockin :regularSeason="nflSeason.standings" />
+                <PicksLockin v-if="years.isCurrent" :key="years.year" :regularSeason="nflSeason.standings" />
+                <p v-else class="text-center text-neutral-400 py-16">
+                    You didn't lock in picks for the {{ years.year }} season.
+                </p>
                 
             </div>
             <div v-else>

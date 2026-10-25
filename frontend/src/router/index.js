@@ -3,7 +3,6 @@ import { authStore } from '../store/authStore.js'
 
 //Views
 import Login from '../views/Login.vue'
-import Register from '../views/Register.vue'
 import LeaderBoard from '../views/Leaderboard.vue'
 
 import About from '../views/About.vue'
@@ -55,24 +54,18 @@ const router = createRouter({
 })
 
 
-router.beforeEach((to, from, next) => {
+const protectedRoutes = ['SeasonPicks', 'PlayoffsPicks']
 
-    const auth = authStore();
-    const isAuthenticated = auth.token
+router.beforeEach((to) => {
+    const auth = authStore()
 
-    if (isAuthenticated !== null && to.name === 'Register') {
-        next({ name: 'Home' })
-    } else if (isAuthenticated !== null && to.name === 'Login') {
-        next({ name: 'Home' })
-    } else if (isAuthenticated === null && to.name === 'SeasonPicks') {
-        next({ name: 'Login' })
-    } else if (isAuthenticated === null && to.name === 'PlayoffsPicks') {
-        next({ name: 'Login' })
-    } else {
-        next()
+    if (protectedRoutes.includes(to.name) && !auth.isAuthenticated) {
+        auth.logout()
+        return { name: 'Login', query: { redirect: to.fullPath } }
     }
-
+    if (to.name === 'Login' && auth.isAuthenticated) {
+        return { name: 'SeasonPicks' }
+    }
 })
-
 
 export default router

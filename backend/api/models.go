@@ -41,8 +41,8 @@ type UserGuess struct {
 }
 
 type LeaderBoard struct {
-	Id    string 
-	Name  string 
-	Picture  string 
-	Score int    
+	Id      string
+	Name    string
+	Picture string
+	Score   int
 }

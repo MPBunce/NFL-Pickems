@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/rs/cors"
@@ -52,7 +53,7 @@ func main() {
 
 	//Cors
 	c := cors.New(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:5173", "http://127.0.0.1:5173"},
+		AllowedOrigins:   allowedOrigins(),
 		AllowCredentials: true,
 		AllowedHeaders:   []string{"Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin"},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
@@ -90,6 +91,11 @@ func openDB(cfg config) (*mongo.Client, error) {
 
 }
 
-func enableCors(w *http.ResponseWriter) {
-	(*w).Header().Set("Access-Control-Allow-Origin", "*")
+// allowedOrigins reads a comma separated list from CORS_ORIGINS,
+// defaulting to the local vite dev server.
+func allowedOrigins() []string {
+	if v := os.Getenv("CORS_ORIGINS"); v != "" {
+		return strings.Split(v, ",")
+	}
+	return []string{"http://localhost:5173", "http://127.0.0.1:5173"}
 }

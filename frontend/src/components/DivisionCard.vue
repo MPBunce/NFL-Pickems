@@ -26,7 +26,7 @@
 
 <template>
 
-  <div v-if="props.nflSeason != null" class="rounded mx-4">
+  <div v-if="props.nflSeason?.length" class="rounded mx-4">
     <div class="bg-neutral-900">
         <div class="">
 

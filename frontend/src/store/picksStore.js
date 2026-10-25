@@ -1,16 +1,16 @@
 import { defineStore } from 'pinia'
 import { authStore } from './authStore'
 import axios from "axios"
+import { yearStore } from './yearStore'
 
-const base_url = import.meta.env.VITE_API_URL;
-const this_year = import.meta.env.VITE_YEAR;
+const base_url = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 
 
 export const picksStore = defineStore('picksStore', {
     state: () => {
         return { 
-            picks: localStorage.getItem('picks') ? JSON.parse(localStorage.getItem('picks')) : null
+            picks: null
         }
     },
     actions: {
@@ -25,10 +25,9 @@ export const picksStore = defineStore('picksStore', {
             };
 
             try {
-                res = await axios.get(`${base_url}/v1/get/picks/${this_year}`, {headers});
+                res = await axios.get(`${base_url}/v1/get/picks/${yearStore().year}`, {headers});
                 console.log(res.data)
                 this.picks = res.data.picks;
-                localStorage.setItem('picks', JSON.stringify(res.data.picks));                    
             } catch (error) {
                 console.log("Error:", error.message);
                 this.picks = []
@@ -50,15 +49,15 @@ export const picksStore = defineStore('picksStore', {
             };
             
             try{
-                res = await axios.post(`${base_url}/v1/lockin/picks/${this_year}`, picks_array, {headers})
+                res = await axios.post(`${base_url}/v1/lockin/picks/${yearStore().year}`, picks_array, {headers})
             
                 this.picks = picks_array
-                localStorage.setItem('picks', JSON.stringify(picks_array));
             } catch (error){
                 console.log(error);
+                throw error
             }
 
-            return "locked in fr fr"
+            return res.data
 
         }
     }
