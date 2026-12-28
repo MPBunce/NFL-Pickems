@@ -50,7 +50,7 @@ Environment variables:
 | Variable           | Description                                                                 |
 |--------------------|-----------------------------------------------------------------------------|
 | `GOOGLE_CLIENT_ID` | **Required.** Google ID tokens are verified against this audience. Must match `VITE_GOOGLE_CLIENT_ID`; without it every authenticated request returns 401 |
-| `LOCKIN_DEADLINES` | Optional. Pick deadlines, `2026=2026-09-10T20:20:00-04:00,playoffs-2026=2027-01-10T16:30:00-05:00`. Use `<year>` for division picks and `playoffs-<year>` for the bracket; anything without an entry never closes |
+| `LOCKIN_DEADLINES` | Optional. Pick deadlines, `2026=2026-09-09T20:20:00-04:00,playoffs-2026=2027-01-16T12:00:00-05:00`. Use `<year>` for division picks and `playoffs-<year>` for the bracket; anything without an entry never closes |
 | `JWT_SECRET`       | Optional, 32+ random characters. Signs session tokens for email+password sign-in; without it only Google sign-in works |
 | `CORS_ORIGINS`     | Optional, comma separated list of allowed origins. Defaults to the local Vite dev server |
 
@@ -102,7 +102,7 @@ Locking in is **per user, per season, and permanent**:
 LOCKIN_DEADLINES=2026=2026-09-10T20:20:00-04:00,2027=2027-09-09T20:20:00-04:00
 ```
 
-Each entry is `<season>=<RFC 3339 time>`; use an explicit offset or `Z`. The API rejects lock-ins after the deadline with a 403, and `GET /v1/lockin/status/:year` reports `{year, deadline, open}`. The My Picks screen shows a countdown while open and a "closed" message afterwards. A season with no entry has **no deadline** and stays open, so set one for each new season. A malformed value stops the server at startup rather than leaving a season silently open. Times are enforced against the server's clock.
+Each entry is `<season>=<RFC 3339 time>`; use an explicit offset or `Z`. The API rejects lock-ins after the deadline with a 403, and `GET /v1/lockin/status/:year` reports `{year, deadline, open}`. The My Picks screen shows a countdown while open and a "closed" message afterwards. The values above are the 2026 deadlines: division picks close at the Sept 9 opener (8:20 PM ET) and the playoff bracket at noon ET on Jan 16, 2027, before the first wild card game (the regular season ends Jan 10, so the bracket is open for about a week). Dates come from ESPN's schedule, so re-check the wild card kickoff once the NFL sets times. A season with no entry has **no deadline** and stays open, so set one for each new season. A malformed value stops the server at startup rather than leaving a season silently open. Times are enforced against the server's clock.
 
 ## Scraping standings
 
