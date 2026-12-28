@@ -2,7 +2,16 @@
 
 Predict the final divisional standings for all 32 NFL teams, lock in your picks before the season, and compete on a leaderboard as the real standings come in. You score one point for every team you place in the correct division rank.
 
-![Frontend](misc/Frontend.gif)
+![NFL standings](misc/standings.png)
+
+## Screenshots
+
+| | |
+|---|---|
+| **Make your picks.** Drag or use the arrows, then lock in. | **Your picks, scored.** Green and red against the real standings. |
+| ![Lock-in](misc/lock-in.png) | ![My picks](misc/my-picks.png) |
+| **Playoff bracket.** Pick every game, scored per round. | **Leaderboard.** Season, playoff and total points. |
+| ![Playoff bracket](misc/playoffs.png) | ![Leaderboard](misc/leaderboard.png) |
 
 ## How it works
 
