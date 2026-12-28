@@ -106,6 +106,8 @@ Each entry is `<season>=<RFC 3339 time>`; use an explicit offset or `Z`. The API
 
 ## Scraping standings
 
+All scraping is done by the Python scripts in `scraping/`. The Go API never fetches external data; it only reads what the scripts store in MongoDB.
+
 Standings come from ESPN's public standings API via `scraping/season_espn.py`. It needs no API key, groups teams by division, and works for past and current seasons. Run it periodically during the season to keep standings current. The endpoint is unofficial and undocumented, so check `--dry-run` output if standings ever look wrong.
 
 `scraping/season.py` (pro-football-reference.com) is the old scraper. That site now blocks automated requests with a Cloudflare check, so it no longer works; it is kept only for reference.
@@ -120,6 +122,7 @@ cd scraping
 pip install -r requirements.txt
 python season_espn.py 2026 --dry-run   # fetch and print only
 python season_espn.py 2026             # fetch and save to MongoDB
+python playoffs_espn.py 2026 --dry-run # playoff winners so far (see Playoff picks)
 ```
 
 If you ever need to enter a season by hand, `import_csv.py` loads a CSV in the format of `season_template.csv` (`python import_csv.py file.csv 2026 [--dry-run]`).
@@ -148,3 +151,5 @@ Data comes from ESPN's public API, loaded by Python scripts in `scraping/` (the 
 2. `python playoffs_espn.py <year>` stores the winners of each completed round (collection `Playoff Results`). Run it after each round to update scores.
 
 The calls behind these (verified against the 2025 season; unofficial, so they could change without notice) are `/apis/v2/sports/football/nfl/standings?season=YYYY&level=3` for seeds and `/apis/site/v2/sports/football/nfl/scoreboard?dates=YYYY&seasontype=3&week=N` for results. Postseason weeks are 1 wild card, 2 divisional, 3 conference championships and 5 Super Bowl (week 4 is the Pro Bowl).
+
+To try playoff picks before the 2026 playoffs, load a finished season (`python season_espn.py 2025` then `python playoffs_espn.py 2025`) and set `VITE_YEAR=2025` in `frontend/.env.local`.
