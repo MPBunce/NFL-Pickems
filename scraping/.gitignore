@@ -8,4 +8,7 @@ this is the file # Ignore everything
 !season.py
 !.gitignore
 !requirements.txt
-
+!season_espn.py
+!import_csv.py
+!seed_fake_users.py
+!season_template.csv

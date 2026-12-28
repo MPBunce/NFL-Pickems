@@ -6,8 +6,8 @@ Predict the final divisional standings for all 32 NFL teams, lock in your picks 
 
 ## How it works
 
-1. Sign in with Google.
-2. On **My Picks**, drag the teams in each division into the order you expect them to finish, then lock in. Picks are locked once submitted and can only be made for the current season (`VITE_YEAR`).
+1. Sign in with Google, or create an account with an email and password.
+2. On **My Picks**, drag the teams in each division into the order you expect them to finish, then lock in. See [Locking in picks](#locking-in-picks) for exactly what that means.
 3. Follow the real **NFL Standings** and see how you're doing on the **Leaderboard**.
 4. Use the season dropdown in the navbar to look back at previous seasons.
 
@@ -17,7 +17,7 @@ Predict the final divisional standings for all 32 NFL teams, lock in your picks 
 |-------------|---------------------------------------------------|
 | `frontend/` | Vue 3, Pinia, Vue Router, Tailwind CSS (Vite)     |
 | `backend/`  | Go JSON API backed by MongoDB                     |
-| `scraping/` | Python script that loads standings into MongoDB   |
+| `scraping/` | Python scripts that load standings into MongoDB (and seed demo data) |
 
 ## Prerequisites
 
@@ -82,17 +82,42 @@ Accounts: users can sign in with Google or with email + password. Signing in wit
 
 MongoDB database `NFL-Pickems`, collections: `UserProfile`, `UserPicks`, `Season Standings`.
 
+## Locking in picks
+
+Locking in is **per user, per season, and permanent**:
+
+- You submit all 32 picks at once (4 teams ranked in each of the 8 divisions). The API stores them and rejects any second submission for the same user and season, so picks can't be edited afterwards.
+- The frontend only shows the lock-in screen for the current season, which is the `VITE_YEAR` value the frontend was built with. For earlier seasons it shows your saved picks, or a note that you didn't lock any in.
+- To start a new season: load its standings (see below), then set `VITE_YEAR` to the new year and rebuild or redeploy the frontend.
+- Picks are stored with the id `<userId>:<year>`, so the same user can lock in every season. (Older rows keyed by user id alone are still read.)
+
+**There is no lock-in deadline.** Nothing in the frontend or the API checks a date: picks stay open for as long as `VITE_YEAR` points at that season. The lock-in screen starts from the current stored standings, and the API accepts a submission for any year in the URL. If you want a real cutoff (for example "picks close at the first kickoff"), it needs to be enforced in the API, because the frontend alone can be bypassed.
+
 ## Scraping standings
 
-`scraping/season.py` uses Beautiful Soup to read standings from pro-football-reference.com and writes them to MongoDB. Run it periodically during the season to keep standings current.
+Standings come from ESPN's public standings API via `scraping/season_espn.py`. It needs no API key, groups teams by division, and works for past and current seasons. Run it periodically during the season to keep standings current. The endpoint is unofficial and undocumented, so check `--dry-run` output if standings ever look wrong.
+
+`scraping/season.py` (pro-football-reference.com) is the old scraper. That site now blocks automated requests with a Cloudflare check, so it no longer works; it is kept only for reference.
 
 Environment variables (e.g. in `scraping/.env`):
 
-- `YEAR`: season to scrape
+- `YEAR`: season to load (or pass it as an argument)
 - `MONGO_URI`: MongoDB connection string
 
 ```bash
 cd scraping
 pip install -r requirements.txt
-python season.py
+python season_espn.py 2026 --dry-run   # fetch and print only
+python season_espn.py 2026             # fetch and save to MongoDB
+```
+
+If you ever need to enter a season by hand, `import_csv.py` loads a CSV in the format of `season_template.csv` (`python import_csv.py file.csv 2026 [--dry-run]`).
+
+## Demo data
+
+`scraping/seed_fake_users.py` adds 10 fake players with picks for a season, so the leaderboard has something to show. They use `@example.test` emails, have no password or Google link (nobody can sign in as them), and are flagged `fake` in the database.
+
+```bash
+python seed_fake_users.py 2026   # add them (standings for that season must already be loaded)
+python seed_fake_users.py --remove   # delete every fake user and their picks
 ```
