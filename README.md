@@ -35,7 +35,7 @@ Environment variables (e.g. in `frontend/.env`):
 |-------------------------|-------------------------------------------------------|
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth client ID                                |
 | `VITE_API_URL`          | Base URL of the API, e.g. `http://localhost:4000`     |
-| `VITE_YEAR`             | Current season, e.g. `2025`. Picks can be locked in only for this season |
+| `VITE_YEAR`             | Current season, e.g. `2026`. Picks can be locked in only for this season |
 
 ```bash
 cd frontend
