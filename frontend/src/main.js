@@ -8,10 +8,13 @@ import GoogleSignInPlugin from "vue3-google-signin"
 const myClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 const pinia = createPinia()
 
-createApp(App)
+const app = createApp(App)
     .use(router)
     .use(pinia)
-    .use(GoogleSignInPlugin, {
-        clientId: myClientId,
-    })
-    .mount('#app')
+
+// Without a client ID the Google plugin throws on install; skip it so email sign-in still works.
+if (myClientId) {
+    app.use(GoogleSignInPlugin, { clientId: myClientId })
+}
+
+app.mount('#app')

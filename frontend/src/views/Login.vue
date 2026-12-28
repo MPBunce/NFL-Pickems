@@ -3,6 +3,8 @@
     import GoogleLogin from '../components/GoogleLogin.vue';
     import EmailLogin from '../components/EmailLogin.vue';
     import logo from '../assets/NFL.png';
+
+    const googleEnabled = !!import.meta.env.VITE_GOOGLE_CLIENT_ID;
 </script>
 
 <template>
@@ -16,19 +18,19 @@
                 Sign in to lock in your divisional standings picks and join the leaderboard.
             </p>
 
-            <div class="mt-8 flex justify-center">
+            <div v-if="googleEnabled" class="mt-8 flex justify-center">
                 <GoogleLogin/>
             </div>
 
-            <div class="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-neutral-500">
+            <div v-if="googleEnabled" class="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-neutral-500">
                 <span class="h-px flex-1 bg-neutral-800"></span>
                 or use email
                 <span class="h-px flex-1 bg-neutral-800"></span>
             </div>
 
-            <EmailLogin/>
+            <div :class="googleEnabled ? '' : 'mt-8'"><EmailLogin/></div>
 
-            <p class="mt-6 text-xs text-neutral-500">
+            <p v-if="googleEnabled" class="mt-6 text-xs text-neutral-500">
                 Signing in with Google using the same email as an existing account links them together.
             </p>
         </div>
