@@ -1,65 +1,43 @@
 <script setup>
+  import { computed } from 'vue'
+  import DivisionPanel from './DivisionPanel.vue'
+  import TeamLogo from './TeamLogo.vue'
 
-  const getTeamLogoUrl = (team) => {
-    const imagePath = "src/assets/";
-    const sanitizedTeamName = team.replace(/\s+/g, "_");
-    return imagePath + sanitizedTeamName + ".png";
-  } 
-
-  const getTeamPosition = (team) => {
-    const teamData = props.nflSeason.find((data) => data.team === team);
-    return teamData ? teamData.division_rank : 'Position Not Found';
-  }
-
+  // picks: the user's picks for one division; nflSeason: the actual standings for that division.
   const props = defineProps({
-    picks: Array,
-    nflSeason: Array,
-  });
+    picks: { type: Array, default: () => [] },
+    nflSeason: { type: Array, default: () => [] },
+  })
 
-  console.log(props)
+  const division = computed(() => props.nflSeason[0]?.division?.trim() || props.picks[0]?.division?.trim() || '')
 
-  const log = () =>{
-    console.log(props.nflSeason)
-  }
+  const rows = computed(() =>
+    [...props.picks]
+      .sort((a, b) => a.division_rank - b.division_rank)
+      .map((p) => {
+        const actual = props.nflSeason.find((t) => t.team === p.team)?.division_rank
+        return { ...p, actual, correct: actual != null && actual === p.division_rank }
+      })
+  )
 
+  const correctCount = computed(() => rows.value.filter((r) => r.correct).length)
 </script>
 
 <template>
-
-  <div v-if="props.nflSeason?.length" class="rounded mx-4">
-    <div class="bg-neutral-900">
-        <div class="">
-
-            <h1 class="my-2 py-4 ml-4 text-white text-2xl">{{ props.nflSeason[0].division}}</h1>
-
-        </div>
-        <div class="bg-neutral-800 cursor-pointer dragArea list-group w-full divide-y divide-black">
-          <div
-            class="flex flex-row"
-            v-for="(team, index) in picks"
-            :key="team.id"
-          >
-
-            <div class="basis-1/4 bg-neutral-950 text-center py-6 text-lg">{{ index + 1 }} </div>
-            <div class="basis-1/4 object-center ml-4 mt-4">
-                <img class="w-10 h-10 object-center" :src="getTeamLogoUrl(team.team)">
-            </div>
-            <div class="basis-3/4 mt-6 overflow-visible">{{ team.team }}</div>
-
-            <div v-if="team.division_rank === getTeamPosition(team.team)">
-              <div class="basis-1/4 bg-emerald-500 text-center py-6 px-6 text-lg">
-                {{ getTeamPosition(team.team) }}                  
-              </div>
-            </div>
-            <div v-else>
-              <div class="basis-1/4 bg-rose-600 text-center py-6 px-6 text-lg">
-                {{ getTeamPosition(team.team) }}                  
-              </div>
-            </div>
-
-          </div>
-        </div>
-    </div>
-  </div>
-
+  <DivisionPanel v-if="rows.length" :division="division" :meta="`${correctCount}/${rows.length} correct`">
+    <ul class="divide-y divide-neutral-800 border-t border-neutral-800">
+      <li v-for="row in rows" :key="row.team" class="flex items-center gap-3 px-3 py-2">
+        <span class="w-6 text-center text-lg font-semibold tabular-nums text-neutral-400">{{ row.division_rank }}</span>
+        <TeamLogo :team="row.team" />
+        <span class="min-w-0 flex-1 truncate text-white">{{ row.team }}</span>
+        <span v-if="row.actual != null"
+              class="flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-sm font-medium"
+              :class="row.correct ? 'bg-emerald-900/60 text-emerald-300' : 'bg-rose-900/60 text-rose-300'">
+          <span aria-hidden="true">{{ row.correct ? '✓' : '✗' }}</span>
+          <span>{{ row.correct ? 'Correct' : `Actual: ${row.actual}` }}</span>
+        </span>
+        <span v-else class="whitespace-nowrap text-sm text-neutral-500">Pending</span>
+      </li>
+    </ul>
+  </DivisionPanel>
 </template>

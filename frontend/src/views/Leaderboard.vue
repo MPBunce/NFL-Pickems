@@ -1,107 +1,78 @@
 <script setup>
-    import { ref, onMounted, watch } from 'vue';
+    import { ref, computed, onMounted, watch } from 'vue';
     import Navbar from '../components/Navbar.vue';
+    import Avatar from '../components/Avatar.vue';
     import { yearStore } from '../store/yearStore';
+    import { authStore } from '../store/authStore';
     import { leaderboardStore } from '../store/leaderboardStore';
 
     const leaderStore = leaderboardStore();
-
     const years = yearStore();
-    const sorted = ref([]);
+    const auth = authStore();
+    const loading = ref(true);
 
-    onMounted(async () => {
-        const res = await leaderStore.getLeaderboard();
-    });
+    const load = async () => {
+        loading.value = true;
+        await leaderStore.getLeaderboard();
+        loading.value = false;
+    };
 
-    watch(() => years.year, () => leaderStore.getLeaderboard());
+    onMounted(load);
+    watch(() => years.year, load);
 
-    watch(() => leaderStore.leaderboard, (newPicks, oldPicks) => {
-        sorted.value = leaderStore.leaderboard.map(item => {
-            if (item.regular_season_score === null) {
-                item.regular_season_score = 0;
-            }
-            if (item.playoff_score === null) {
-                item.playoff_score = 0;
-            }
-            item.total_score = (item.regular_season_score || 0) + (item.playoff_score || 0);
-            return item;
+    // Highest score first; players with equal scores share a rank (1, 2, 2, 4).
+    const rows = computed(() => {
+        const sorted = [...(leaderStore.leaderboard || [])].sort((a, b) => (b.Score || 0) - (a.Score || 0));
+        return sorted.map((item, i) => {
+            const firstTied = sorted.findIndex((o) => (o.Score || 0) === (item.Score || 0));
+            return { ...item, rank: firstTied + 1, isMe: !!auth.user && auth.user.name === item.Name };
         });
-
-        sorted.value = sorted.value.sort((a, b) => b.total_score - a.total_score);
-        console.log(sorted.value);
     });
 
-    const log = () => {
-        console.log(sorted.value);
-    }
+    const medal = (rank) => ({ 1: '🥇', 2: '🥈', 3: '🥉' }[rank] || '');
 </script>
 
-
 <template>
-
     <Navbar/>
-    <div>
+    <main class="mx-auto max-w-3xl px-4 pb-12">
+        <h1 class="my-6 text-center text-3xl font-bold text-white">{{ years.year }} Leaderboard</h1>
 
-        <div>
-            <div class="text-center">
-                <h1 class="my-4 py-4 text-white text-2xl font-mono">{{ years.year }} NFL Pickems Leaderboard</h1>
-            </div>
-
-            <div class="relative overflow-x-auto my-4 mx-4">
-                <table class="w-full text-sm text-left text-gray-500 dark:text-gray-400">
-                    <thead class="text-xs text-white uppercase bg-neutral-600">
-                        <tr>
-                            <th scope="col" class="px-6 py-3">
-                                Position
-                            </th>
-                            <th scope="col" class="px-6 py-3">
-                                User
-                            </th>
-                            <!-- <th scope="col" class="px-6 py-3">
-                                Regular Season Score
-                            </th>
-                            <th scope="col" class="px-6 py-3">
-                                Playoffs Score
-                            </th> -->
-                            <th scope="col" class="px-6 py-3">
-                                Total
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="( item, index) in sorted" class="text-white bg-neutral-800">
-                            <td class="px-6 py-4">
-                                <div class="mt-2 text-2xl">
-                                    {{ index + 1 }}
-                                </div>
-                            </td>
-                            <td class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap dark:text-white  flex flex-row gap-2">
-
-                                <div class="h-12 w-12">
-                                    <img class="rounded-2xl" v-bind:src="item.Picture" /> 
-                                </div>
-                                <div class="mt-4">
-                                    {{ item.Name }}
-                                </div>                            
-                            </td>
-                            <!-- <td class="px-6 py-4">
-                                {{ item.regular_season_score }}
-                            </td>
-                            <td class="px-6 py-4">
-                                {{ item.playoff_score }}
-                            </td> -->
-                            <td class="px-6 py-4 text-2xl">
-                                {{ item.Score }}
-                            </td>
-                        </tr>
-
-                    </tbody>
-                </table>
-            </div>
-
+        <div v-if="loading" class="space-y-2" role="status" aria-live="polite">
+            <span class="sr-only">Loading…</span>
+            <div v-for="n in 6" :key="n" class="h-16 animate-pulse rounded-xl bg-neutral-900"></div>
         </div>
 
-    </div>
+        <p v-else-if="!rows.length" class="rounded-xl border border-neutral-800 bg-neutral-900 p-10 text-center text-neutral-400">
+            Nobody is on the {{ years.year }} leaderboard yet.
+        </p>
 
-
+        <div v-else class="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900">
+            <table class="w-full text-left">
+                <thead class="bg-neutral-800 text-xs uppercase tracking-wider text-neutral-300">
+                    <tr>
+                        <th scope="col" class="w-20 px-4 py-3">Rank</th>
+                        <th scope="col" class="px-4 py-3">Player</th>
+                        <th scope="col" class="px-4 py-3 text-right">Score</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-neutral-800">
+                    <tr v-for="(item, i) in rows" :key="i"
+                        :class="item.isMe ? 'bg-blue-950/50' : item.rank <= 3 ? 'bg-neutral-900' : ''">
+                        <td class="px-4 py-3 text-lg font-semibold tabular-nums text-neutral-300">
+                            <span v-if="medal(item.rank)" :aria-label="`Rank ${item.rank}`">{{ medal(item.rank) }}</span>
+                            <span v-else>{{ item.rank }}</span>
+                        </td>
+                        <td class="px-4 py-3">
+                            <div class="flex items-center gap-3">
+                                <Avatar :name="item.Name" :src="item.Picture" />
+                                <span class="font-medium text-white">{{ item.Name }}</span>
+                                <span v-if="item.isMe" class="rounded-full bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white">You</span>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 text-right text-xl font-semibold tabular-nums text-white">{{ item.Score }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
 </template>

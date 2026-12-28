@@ -5,6 +5,7 @@
     import { authStore } from '../store/authStore';
     import { yearStore } from '../store/yearStore';
     import logo from '../assets/NFL.png';
+    import Avatar from './Avatar.vue';
 
     const auth = authStore();
     const route = useRoute();
@@ -59,8 +60,7 @@
                 </li>
 
                 <li v-if="auth.isAuthenticated" class="flex items-center gap-3 lg:ml-4">
-                    <img v-if="auth.user?.picture" :src="auth.user.picture" referrerpolicy="no-referrer" alt=""
-                         class="h-8 w-8 rounded-full">
+                    <Avatar :name="auth.user?.name" :src="auth.user?.picture" size="h-8 w-8" />
                     <span class="text-sm text-neutral-300">{{ auth.user?.name }}</span>
                     <button @click="logout" class="px-4 py-1.5 rounded-full text-sm font-semibold text-white bg-blue-700 hover:bg-blue-500">
                         Logout

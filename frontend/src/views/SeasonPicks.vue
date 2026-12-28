@@ -1,132 +1,83 @@
 <script setup>
-
+    import { ref, computed, onMounted, watch } from 'vue';
     import Navbar from '../components/Navbar.vue';
     import DivisionCard from '../components/DivisionCard.vue';
     import PicksLockin from '../components/PicksLockin.vue';
-    import { ref, onMounted, watch } from 'vue';
+    import LoadingGrid from '../components/LoadingGrid.vue';
     import { picksStore } from '../store/picksStore';
     import { nflStore } from '../store/nflStore';
     import { yearStore } from '../store/yearStore';
+    import { CONFERENCES, groupByDivision } from '../utils/teams';
 
     const picksStoreInstance = picksStore();
     const nflSeason = nflStore();
-
     const years = yearStore();
-    const show_ref = ref(false);
 
-    const afcEast = ref(null);
-    const afcNorth = ref(null);
-    const afcWest = ref(null);
-    const afcSouth = ref(null);
+    const loading = ref(true);
+    const justLocked = ref(false);
 
-    const nfcEast = ref(null);
-    const nfcNorth = ref(null);
-    const nfcWest = ref(null);
-    const nfcSouth = ref(null);
+    const load = async () => {
+        loading.value = true;
+        justLocked.value = false;
+        await Promise.all([picksStoreInstance.getPicks(), nflSeason.getStandings()]);
+        loading.value = false;
+    };
 
-    const afcEastSeason = ref(null);
-    const afcNorthSeason = ref(null);
-    const afcWestSeason = ref(null);
-    const afcSouthSeason = ref(null);
+    onMounted(load);
+    watch(() => years.year, load);
 
-    const nfcEastSeason = ref(null);
-    const nfcNorthSeason = ref(null);
-    const nfcWestSeason = ref(null);
-    const nfcSouthSeason = ref(null);
+    const hasPicks = computed(() => (picksStoreInstance.picks || []).length > 0);
+    const picksByDivision = computed(() => groupByDivision(picksStoreInstance.picks));
+    const standingsByDivision = computed(() => groupByDivision(nflSeason.standings));
 
-    onMounted(async () => {
-        
-        const result = await picksStoreInstance.getPicks();
-        const season_res = await nflSeason.getStandings();
-
-        show_ref.value = true
-
-    });
-
-    watch(() => years.year, async () => {
-        show_ref.value = false
-        await Promise.all([picksStoreInstance.getPicks(), nflSeason.getStandings()])
-        show_ref.value = true
-    });
-
-    watch(() => picksStoreInstance.picks, (newPicks, oldPicks) => {
-
-        if(picksStoreInstance.picks != null){
-            //AFC
-            afcEast.value =  picksStoreInstance.picks.filter(pick => pick.division.trim() === 'AFC East');
-            afcNorth.value =  picksStoreInstance.picks.filter(pick => pick.division.trim() === 'AFC North');
-            afcWest.value =  picksStoreInstance.picks.filter(pick => pick.division.trim() === 'AFC West');
-            afcSouth.value =  picksStoreInstance.picks.filter(pick => pick.division.trim() === 'AFC South');
-
-            //NFC
-            nfcEast.value =  picksStoreInstance.picks.filter(pick => pick.division.trim() === 'NFC East');
-            nfcNorth.value =  picksStoreInstance.picks.filter(pick => pick.division.trim() === 'NFC North');
-            nfcWest.value =  picksStoreInstance.picks.filter(pick => pick.division.trim() === 'NFC West');
-            nfcSouth.value =  picksStoreInstance.picks.filter(pick => pick.division.trim()=== 'NFC South');                 
-        } 
-  
-    })
-
-    watch( () => nflSeason.standings , (newPicks, oldPicks) => {
-
-        if(nflSeason.standings != null){
-            //AFC
-            afcEastSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'AFC East');
-            afcNorthSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'AFC North');
-            afcWestSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'AFC West');
-            afcSouthSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'AFC South');
-
-            //NFC
-            nfcEastSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'NFC East');
-            nfcNorthSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'NFC North');
-            nfcWestSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'NFC West');
-            nfcSouthSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'NFC South');              
+    const score = computed(() => {
+        let correct = 0;
+        for (const p of picksStoreInstance.picks || []) {
+            const actual = (nflSeason.standings || []).find((t) => t.team === p.team)?.division_rank;
+            if (actual === p.division_rank) correct++;
         }
-
-    })
-
+        return correct;
+    });
+    const total = computed(() => (picksStoreInstance.picks || []).length);
 </script>
 
 <template>
-    <div>
+    <Navbar/>
 
-        <Navbar/>
-
-        <!-- <button @click="log">LOG</button> -->
-
-        <div v-if="show_ref">
-            <div v-if="picksStoreInstance.picks == null || picksStoreInstance.picks.length < 1">
-
-                <PicksLockin v-if="years.isCurrent" :key="years.year" :regularSeason="nflSeason.standings" />
-                <p v-else class="text-center text-neutral-400 py-16">
-                    You didn't lock in picks for the {{ years.year }} season.
-                </p>
-                
-            </div>
-            <div v-else>
-            
-                <div class="text-center">
-                    <h1 class="my-4 py-4 text-white text-2xl font-mono">Your picks for this Season!</h1>
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-4 gap-1 text-white mb-8">
-
-                    <DivisionCard v-if="afcNorth && afcNorthSeason" :picks="afcNorth" :nflSeason="afcNorthSeason"/>
-                    <DivisionCard v-if="afcEast && afcEastSeason" :picks="afcEast" :nflSeason="afcEastSeason"/>
-                    <DivisionCard v-if="afcSouth && afcSouthSeason" :picks="afcSouth" :nflSeason="afcSouthSeason"/>
-                    <DivisionCard v-if="afcWest && afcWestSeason" :picks="afcWest" :nflSeason="afcWestSeason"/>
-
-                    <DivisionCard v-if="nfcNorth && nfcNorthSeason" :picks="nfcNorth" :nflSeason="nfcNorthSeason"/>
-                    <DivisionCard v-if="nfcEast && nfcEastSeason" :picks="nfcEast" :nflSeason="nfcEastSeason"/>
-                    <DivisionCard v-if="nfcWest && nfcWestSeason" :picks="nfcWest" :nflSeason="nfcWestSeason"/>
-                    <DivisionCard v-if="nfcSouth && nfcSouthSeason" :picks="nfcSouth" :nflSeason="nfcSouthSeason"/>
-
-                </div>
-
-            </div>            
+    <main>
+        <div v-if="loading" class="mx-auto max-w-[110rem] px-4 pt-6 pb-12">
+            <LoadingGrid />
         </div>
 
+        <template v-else-if="!hasPicks">
+            <PicksLockin v-if="years.isCurrent" :key="years.year" :regularSeason="nflSeason.standings"
+                         @locked="justLocked = true" />
+            <p v-else class="px-4 py-24 text-center text-neutral-400">
+                You didn't lock in picks for the {{ years.year }} season.
+            </p>
+        </template>
 
-    </div>
+        <div v-else class="mx-auto max-w-[110rem] px-4 pb-12">
+            <div v-if="justLocked" role="status"
+                 class="mt-6 rounded-xl border border-emerald-800 bg-emerald-950/60 px-4 py-3 text-center text-emerald-300">
+                ✓ Your picks are locked in. Good luck!
+            </div>
+
+            <div class="my-6 text-center">
+                <h1 class="text-3xl font-bold text-white">Your {{ years.year }} picks</h1>
+                <p class="mt-2 text-neutral-400">
+                    <span class="text-2xl font-semibold text-white tabular-nums">{{ score }}</span>
+                    of {{ total }} correct so far
+                </p>
+            </div>
+
+            <section v-for="conf in CONFERENCES" :key="conf.name" class="mb-8">
+                <h2 class="mb-3 text-sm font-semibold uppercase tracking-widest text-neutral-500">{{ conf.name }}</h2>
+                <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-4">
+                    <DivisionCard v-for="d in conf.divisions" :key="d"
+                                  :picks="picksByDivision[d]" :nflSeason="standingsByDivision[d]" />
+                </div>
+            </section>
+        </div>
+    </main>
 </template>
-

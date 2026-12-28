@@ -1,28 +1,15 @@
 <script setup>
     import Navbar from '../components/Navbar.vue';
-    import { authStore } from '../store/authStore.js'
-    import { ref } from 'vue';
-    import router from '../router'
-
-    const auth = authStore();
-
-
 </script>
 
-
 <template>
-
     <Navbar/>
 
-    <div class="flex flex-col items-center justify-center px-6 py-4 mx-auto  ">
-
-        <div class="w-full text-white bg-neutral-800 rounded">
-            <div class="p-6 space-y-4 ">
-                playoff pics
-            </div>
-        </div>
-
-    </div>
-
-
+    <main class="mx-auto max-w-xl px-4 py-24 text-center">
+        <h1 class="text-3xl font-bold text-white">Playoff picks</h1>
+        <p class="mt-3 text-neutral-400">Playoff predictions are coming soon. Check back once the regular season wraps up.</p>
+        <router-link to="/SeasonPicks" class="mt-8 inline-block rounded-full bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-500">
+            Back to my picks
+        </router-link>
+    </main>
 </template>

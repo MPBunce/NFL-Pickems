@@ -1,70 +1,45 @@
 <script setup>
-    import { ref, onMounted, watch } from 'vue';
+    import { ref, computed, onMounted, watch } from 'vue';
     import Navbar from '../components/Navbar.vue';
+    import StandingsTable from '../components/StandingsTable.vue';
+    import LoadingGrid from '../components/LoadingGrid.vue';
     import { nflStore } from '../store/nflStore';
     import { yearStore } from '../store/yearStore';
-    import StandingsTable from '../components/StandingsTable.vue';
+    import { CONFERENCES, groupByDivision } from '../utils/teams';
 
     const nflSeason = nflStore();
     const years = yearStore();
-    watch(() => years.year, () => nflSeason.getStandings());
+    const loading = ref(true);
 
-    const afcEastSeason = ref(null);
-    const afcNorthSeason = ref(null);
-    const afcWestSeason = ref(null);
-    const afcSouthSeason = ref(null);
+    const load = async () => {
+        loading.value = true;
+        await nflSeason.getStandings();
+        loading.value = false;
+    };
 
-    const nfcEastSeason = ref(null);
-    const nfcNorthSeason = ref(null);
-    const nfcWestSeason = ref(null);
-    const nfcSouthSeason = ref(null);
+    onMounted(load);
+    watch(() => years.year, load);
 
-    onMounted(async () => {
-
-        const season_res = await nflSeason.getStandings();
-        console.log(season_res)
-    });
-
-    watch( () => nflSeason.standings , (newPicks, oldPicks) => {
-
-        if(nflSeason.standings != null){
-            //AFC
-            afcEastSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'AFC East');
-            afcNorthSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'AFC North');
-            afcWestSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'AFC West');
-            afcSouthSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'AFC South');
-
-            //NFC
-            nfcEastSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'NFC East');
-            nfcNorthSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'NFC North');
-            nfcWestSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'NFC West');
-            nfcSouthSeason.value = nflSeason.standings.filter(pick => pick.division.trim() === 'NFC South');              
-        }
-
-    })
-
+    const byDivision = computed(() => groupByDivision(nflSeason.standings));
+    const hasData = computed(() => (nflSeason.standings || []).length > 0);
 </script>
 
-
 <template>
-
     <Navbar/>
-    <div class="text-center">
-        <h1 class="my-4 py-4 text-white text-2xl font-mono">{{ years.year }} NFL Season Standings</h1>
-    </div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-4 gap-1 text-white mb-8">
+    <main class="mx-auto max-w-[110rem] px-4 pb-12">
+        <h1 class="my-6 text-center text-3xl font-bold text-white">{{ years.year }} NFL Standings</h1>
 
-        <StandingsTable  :nflSeason="afcNorthSeason"/>
-        <StandingsTable  :nflSeason="afcEastSeason"/>
-        <StandingsTable  :nflSeason="afcSouthSeason"/>
-        <StandingsTable  :nflSeason="afcWestSeason"/>
-        
-        <StandingsTable  :nflSeason="nfcNorthSeason"/>
-        <StandingsTable  :nflSeason="nfcEastSeason"/>
-        <StandingsTable  :nflSeason="nfcSouthSeason"/>
-        <StandingsTable  :nflSeason="nfcWestSeason"/>
-
-    </div>
-
-
+        <LoadingGrid v-if="loading" />
+        <p v-else-if="!hasData" class="rounded-xl border border-neutral-800 bg-neutral-900 p-10 text-center text-neutral-400">
+            No standings are available for the {{ years.year }} season yet.
+        </p>
+        <template v-else>
+            <section v-for="conf in CONFERENCES" :key="conf.name" class="mb-8">
+                <h2 class="mb-3 text-sm font-semibold uppercase tracking-widest text-neutral-500">{{ conf.name }}</h2>
+                <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-4">
+                    <StandingsTable v-for="d in conf.divisions" :key="d" :nflSeason="byDivision[d]" />
+                </div>
+            </section>
+        </template>
+    </main>
 </template>
