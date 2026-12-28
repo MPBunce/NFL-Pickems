@@ -27,6 +27,11 @@ type application struct {
 	config   config
 	logger   *log.Logger
 	dbClient *mongo.Client
+
+	accounts     *accountService
+	jwtSecret    []byte
+	verifyGoogle func(ctx context.Context, credential string) (googleIdentity, error)
+	limiter      *attemptLimiter
 }
 
 func main() {
@@ -59,10 +64,30 @@ func main() {
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 	})
 
+	users := newMongoUserStore(mongoClient)
+	if err := users.ensureIndexes(context.Background()); err != nil {
+		logger.Printf("warning: could not create unique email index (duplicate emails?): %v", err)
+	}
+
+	// JWT_SECRET signs session tokens for email+password sign-in. Without it that sign-in is disabled.
+	jwtSecret := []byte(os.Getenv("JWT_SECRET"))
+	if len(jwtSecret) < 32 {
+		if len(jwtSecret) > 0 {
+			logger.Printf("warning: JWT_SECRET is shorter than 32 characters; email sign-in is disabled")
+		} else {
+			logger.Printf("JWT_SECRET not set; email sign-in is disabled (Google sign-in still works)")
+		}
+		jwtSecret = nil
+	}
+
 	app := &application{
-		config:   cfg,
-		logger:   logger,
-		dbClient: mongoClient,
+		config:       cfg,
+		logger:       logger,
+		dbClient:     mongoClient,
+		accounts:     &accountService{store: users},
+		jwtSecret:    jwtSecret,
+		verifyGoogle: verifyGoogleCredential,
+		limiter:      newAttemptLimiter(10, 15*time.Minute),
 	}
 
 	srv := &http.Server{

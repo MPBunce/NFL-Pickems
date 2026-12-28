@@ -2,7 +2,7 @@
   import { ref } from 'vue';
   import { GoogleSignInButton, type CredentialResponse } from "vue3-google-signin";
   import { useRoute } from 'vue-router';
-  import { authStore } from '../store/authStore.js'
+  import { authStore, apiError } from '../store/authStore.js'
   import router from "../router/index.js";
 
   const auth = authStore()
@@ -15,12 +15,12 @@
     busy.value = true
     error.value = ''
     try {
-      await auth.login(response.credential)
+      await auth.loginGoogle(response.credential)
       const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
         ? route.query.redirect : '/SeasonPicks'
       router.push(redirect)
     } catch (e) {
-      error.value = "We couldn't sign you in. Please try again."
+      error.value = apiError(e, "We couldn't sign you in. Please try again.")
     } finally {
       busy.value = false
     }

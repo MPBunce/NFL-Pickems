@@ -50,6 +50,7 @@ Environment variables:
 | Variable           | Description                                                                 |
 |--------------------|-----------------------------------------------------------------------------|
 | `GOOGLE_CLIENT_ID` | **Required.** Google ID tokens are verified against this audience. Must match `VITE_GOOGLE_CLIENT_ID`; without it every authenticated request returns 401 |
+| `JWT_SECRET`       | Optional, 32+ random characters. Signs session tokens for email+password sign-in; without it only Google sign-in works |
 | `CORS_ORIGINS`     | Optional, comma separated list of allowed origins. Defaults to the local Vite dev server |
 
 Flags: `-db` (MongoDB URI), `-port` (default `4000`), `-env` (default `development`).
@@ -61,14 +62,20 @@ GOOGLE_CLIENT_ID=your-client-id go run ./api -db="mongodb+srv://..."
 
 ### API
 
-Authenticated routes expect `Authorization: Bearer <Google ID token>`. The token is verified server side (signature, expiry and audience).
+Authenticated routes expect `Authorization: Bearer <token>`, where the token is either a session token from the auth routes below or a Google ID token (verified server side: signature, expiry and audience).
+
+Accounts: users can sign in with Google or with email + password. Signing in with Google using an email that already has an account links Google to that account, so picks stay together. Because email addresses from password sign-ups aren't verified, linking Google to such an account also removes its password (otherwise someone could pre-register another person's email); the owner can add a new one with `POST /v1/auth/password` while signed in. Registering never adds a password to an existing account. Login attempts are rate limited per IP and email.
 
 | Method | Route                        | Auth | Description                                         |
 |--------|------------------------------|------|-----------------------------------------------------|
 | GET    | `/`                          | No   | Health check                                        |
 | GET    | `/v1/seasons`                | No   | Standings for every stored season                   |
 | GET    | `/v1/seasons/:year`          | No   | Standings for one season                            |
-| GET    | `/v1/user`                   | Yes  | Returns the user's profile, creating it on first login |
+| POST   | `/v1/auth/register`          | No   | `{email, password, name}` creates an account, returns `{token, user}` |
+| POST   | `/v1/auth/login`             | No   | `{email, password}` returns `{token, user}`         |
+| POST   | `/v1/auth/google`            | No   | `{credential}` (Google ID token) signs in, links or creates the account, returns `{token, user}` |
+| POST   | `/v1/auth/password`          | Yes  | `{currentPassword, newPassword}` adds or changes the password |
+| GET    | `/v1/user`                   | Yes  | Returns the user's profile                          |
 | GET    | `/v1/get/picks/:year`        | Yes  | The signed-in user's picks for a season             |
 | POST   | `/v1/lockin/picks/:year`     | Yes  | Lock in 32 picks for a season (one submission per year) |
 | GET    | `/v1/leaderboard/:year`      | No   | Scores for all users                                |

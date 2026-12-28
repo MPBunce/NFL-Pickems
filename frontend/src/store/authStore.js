@@ -38,6 +38,8 @@ const loadToken = () => {
 export const authStore = defineStore('authStore', {
     state: () => ({
         token: loadToken(),
+        // One-off message shown after sign-in (not persisted).
+        notice: '',
     }),
     getters: {
         isAuthenticated: (state) => !!state.token && !isExpired(decodeToken(state.token)),
@@ -47,19 +49,37 @@ export const authStore = defineStore('authStore', {
         },
     },
     actions: {
-        // Stores the Google credential and makes sure a profile exists server side.
-        async login(credential) {
-            await axios.get(`${base_url}/v1/user`, {
-                headers: { Authorization: `Bearer ${credential}` },
-            })
-            this.token = credential
-            localStorage.setItem('token', JSON.stringify(credential))
+        _startSession(token) {
+            this.token = token
+            localStorage.setItem('token', JSON.stringify(token))
+        },
+        // Exchanges a Google credential for a session. If the Google email matches an existing
+        // account, the server links Google to that account instead of creating a new one.
+        async loginGoogle(credential) {
+            const res = await axios.post(`${base_url}/v1/auth/google`, { credential })
+            this._startSession(res.data.token)
+            if (res.data.passwordRemoved) {
+                this.notice = 'Google is now linked to your existing account. Your old email password was removed because it was never verified.'
+            }
+        },
+        async loginEmail(email, password) {
+            const res = await axios.post(`${base_url}/v1/auth/login`, { email, password })
+            this._startSession(res.data.token)
+        },
+        async register(name, email, password) {
+            const res = await axios.post(`${base_url}/v1/auth/register`, { name, email, password })
+            this._startSession(res.data.token)
         },
         logout() {
             picksStore().picks = null
             nflStore().standings = null
             this.token = null
+            this.notice = ''
             localStorage.removeItem('token')
         },
     },
 })
+
+// Readable message from a failed API call.
+export const apiError = (e, fallback = 'Something went wrong. Please try again.') =>
+    e?.response?.data?.error || fallback

@@ -17,6 +17,12 @@ func (app *application) routes() *httprouter.Router {
 	router.GET("/v1/seasons", app.allSeasonStandings)
 	router.GET("/v1/seasons/:year", app.seasonStandings)
 
+	//Auth
+	router.POST("/v1/auth/register", app.register)
+	router.POST("/v1/auth/login", app.login)
+	router.POST("/v1/auth/google", app.googleAuth)
+	router.POST("/v1/auth/password", app.setPassword)
+
 	//User Profile
 	router.GET("/v1/user", app.getUser)
 

@@ -3,121 +3,102 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"github.com/julienschmidt/httprouter"
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo"
 	"net/http"
 	"sort"
 	"strings"
 )
 
+func (app *application) picksCollection() *mongo.Collection {
+	return app.dbClient.Database("NFL-Pickems").Collection("UserPicks")
+}
+
+// userYearFilter matches a user's picks for a season, including documents written before
+// picks got their own composite _id (those use the user id as _id).
+func userYearFilter(userID, year string) bson.D {
+	return bson.D{
+		{Key: "year", Value: year},
+		{Key: "$or", Value: bson.A{
+			bson.D{{Key: "userId", Value: userID}},
+			bson.D{{Key: "_id", Value: userID}},
+		}},
+	}
+}
+
 func (app *application) lockinPicks(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 
-	payload, err := verifyToken(r)
-	if err != nil {
-		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Error with google auth token"})
-		return
-	}
-	if checkUser := app.confirmUser(payload.Subject); checkUser != true {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Error finding user"})
+	user := app.requireUser(w, r)
+	if user == nil {
 		return
 	}
 
 	year := ps.ByName("year")
-	//Parse User Picks
-	decoder := json.NewDecoder(r.Body)
 	var inputPicks []UserGuess
-	e := decoder.Decode(&inputPicks)
-	if e != nil {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "User has picks"})
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&inputPicks); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid picks.")
 		return
 	}
-	if inputPicks == nil || len(inputPicks) != 32 {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Array Len?"})
+	if len(inputPicks) != 32 {
+		writeError(w, http.StatusBadRequest, "You need to pick all 32 teams.")
+		return
+	}
+
+	collection := app.picksCollection()
+
+	//confirm there are no picks for that year
+	count, err := collection.CountDocuments(context.TODO(), userYearFilter(user.Id, year))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not check your existing picks.")
+		return
+	}
+	if count > 0 {
+		writeError(w, http.StatusBadRequest, "You already locked in your picks for this year!")
 		return
 	}
 
 	userPicks := UserPicks{
-		Id:    payload.Subject,
-		Year:  year,
-		Picks: inputPicks,
+		Id:     user.Id + ":" + year,
+		UserID: user.Id,
+		Year:   year,
+		Picks:  inputPicks,
 	}
-
-	//confirm there are no pics for that year
-	var data []UserPicks
-	filter := bson.D{{"_id", payload.Subject}, {"year", year}}
-
-	collection := app.dbClient.Database("NFL-Pickems").Collection("UserPicks")
-	cursor, err := collection.Find(context.TODO(), filter)
-
+	res, err := collection.InsertOne(context.TODO(), userPicks)
+	if mongo.IsDuplicateKeyError(err) {
+		writeError(w, http.StatusBadRequest, "You already locked in your picks for this year!")
+		return
+	}
 	if err != nil {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Bruh Error"})
+		app.logger.Printf("lockin picks: %v", err)
+		writeError(w, http.StatusInternalServerError, "Could not save your picks. Please try again.")
 		return
 	}
-	if err = cursor.All(context.TODO(), &data); err != nil {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Bruh Error 2"})
-		return
-	}
-	if len(data) > 0 {
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]string{"error": "You already locked in your picks for this year!"})
-		return
-	}
-
-	res, e := collection.InsertOne(context.TODO(), userPicks)
-	if e != nil {
-		fmt.Println("Error Inserting Record")
-	}
-	fmt.Println("Creating Picks")
-	json.NewEncoder(w).Encode(res)
-	return
-
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (app *application) getPicks(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
 
-	year := ps.ByName("year")
-	payload, err := verifyToken(r)
-	if err != nil {
-		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Error with google auth token"})
-		return
-	}
-	if checkUser := app.confirmUser(payload.Subject); checkUser != true {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Error finding user"})
+	user := app.requireUser(w, r)
+	if user == nil {
 		return
 	}
 
 	var data []UserPicks
-	filter := bson.D{{"_id", payload.Subject}, {"year", year}}
-
-	collection := app.dbClient.Database("NFL-Pickems").Collection("UserPicks")
-	cursor, err := collection.Find(context.TODO(), filter)
+	cursor, err := app.picksCollection().Find(context.TODO(), userYearFilter(user.Id, ps.ByName("year")))
 	if err != nil {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Bruh Error"})
+		writeError(w, http.StatusInternalServerError, "Could not load your picks.")
 		return
 	}
 	if err = cursor.All(context.TODO(), &data); err != nil {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Bruh Error"})
+		writeError(w, http.StatusInternalServerError, "Could not load your picks.")
 		return
 	}
 	if len(data) == 0 {
-		w.WriteHeader(http.StatusNotFound)
-		json.NewEncoder(w).Encode(map[string]string{"error": "data not found"})
+		writeError(w, http.StatusNotFound, "data not found")
 		return
 	}
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(data[0])
-
+	writeJSON(w, http.StatusOK, data[0])
 }
 
 func (app *application) picksStandings(w http.ResponseWriter, r *http.Request, ps httprouter.Params) {
@@ -180,28 +161,6 @@ func (app *application) picksStandings(w http.ResponseWriter, r *http.Request, p
 
 }
 
-func (app *application) confirmUser(subject string) bool {
-
-	var data []UserProfile
-	filter := bson.D{{"_id", subject}}
-	collection := app.dbClient.Database("NFL-Pickems").Collection("UserProfile")
-
-	cursor, err := collection.Find(context.TODO(), filter)
-	if err != nil {
-		return false
-	}
-	if err = cursor.All(context.TODO(), &data); err != nil {
-		return false
-	}
-
-	if len(data) == 1 {
-		return true
-	} else {
-		return false
-	}
-
-}
-
 func (app *application) calcLeaderBoard(userPicks []UserPicks, userProfiles []UserProfile, seasonStandings SeasonStandings) []LeaderBoard {
 
 	var output []LeaderBoard
@@ -211,7 +170,7 @@ func (app *application) calcLeaderBoard(userPicks []UserPicks, userProfiles []Us
 
 		// Find the user's picks
 		for _, picks := range userPicks {
-			if picks.Id == user.Id { // Match user ID to their picks
+			if picks.owner() == user.Id { // Match user ID to their picks
 				// Compare each pick with the actual standings
 				for _, pick := range picks.Picks {
 					for _, team := range seasonStandings.Teams {

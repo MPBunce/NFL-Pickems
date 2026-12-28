@@ -1,6 +1,7 @@
 <script setup>
     import Navbar from '../components/Navbar.vue';
     import GoogleLogin from '../components/GoogleLogin.vue';
+    import EmailLogin from '../components/EmailLogin.vue';
     import logo from '../assets/NFL.png';
 </script>
 
@@ -12,13 +13,23 @@
             <img :src="logo" alt="" class="w-16 mx-auto mb-4">
             <h1 class="text-2xl font-bold text-white">Welcome to NFL Pickems</h1>
             <p class="mt-2 text-neutral-400 text-sm">
-                Sign in with Google to lock in your divisional standings picks and join the leaderboard.
+                Sign in to lock in your divisional standings picks and join the leaderboard.
             </p>
+
             <div class="mt-8 flex justify-center">
                 <GoogleLogin/>
             </div>
+
+            <div class="my-6 flex items-center gap-3 text-xs uppercase tracking-wider text-neutral-500">
+                <span class="h-px flex-1 bg-neutral-800"></span>
+                or use email
+                <span class="h-px flex-1 bg-neutral-800"></span>
+            </div>
+
+            <EmailLogin/>
+
             <p class="mt-6 text-xs text-neutral-500">
-                We only use your Google name and photo to show you on the leaderboard.
+                Signing in with Google using the same email as an existing account links them together.
             </p>
         </div>
     </main>

@@ -5,10 +5,12 @@
     import PicksLockin from '../components/PicksLockin.vue';
     import LoadingGrid from '../components/LoadingGrid.vue';
     import { picksStore } from '../store/picksStore';
+    import { authStore } from '../store/authStore';
     import { nflStore } from '../store/nflStore';
     import { yearStore } from '../store/yearStore';
     import { CONFERENCES, groupByDivision } from '../utils/teams';
 
+    const auth = authStore();
     const picksStoreInstance = picksStore();
     const nflSeason = nflStore();
     const years = yearStore();
@@ -45,6 +47,11 @@
     <Navbar/>
 
     <main>
+        <div v-if="auth.notice" role="status"
+             class="mx-auto mt-4 flex max-w-3xl items-start justify-between gap-4 rounded-xl border border-blue-800 bg-blue-950/60 px-4 py-3 text-sm text-blue-200">
+            <span>{{ auth.notice }}</span>
+            <button type="button" class="font-semibold text-blue-300 hover:text-white" @click="auth.notice = ''">Dismiss</button>
+        </div>
         <div v-if="loading" class="mx-auto max-w-[110rem] px-4 pt-6 pb-12">
             <LoadingGrid />
         </div>
