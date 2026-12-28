@@ -40,6 +40,7 @@ def fetch(year):
             # first; playoffSeed (the conference ranking) settles ties between equal records.
             entries.sort(key=lambda e: (-stat(e, "winPercent"), stat(e, "playoffSeed", 99) or 99))
             for rank, e in enumerate(entries, start=1):
+                seed = int(stat(e, "playoffSeed", 0) or 0)
                 teams.append({
                     "team": e["team"]["displayName"],
                     "wins": int(stat(e, "wins")),
@@ -47,6 +48,9 @@ def fetch(year):
                     "ties": int(stat(e, "ties")),
                     "division": division["name"],
                     "division_rank": rank,
+                    # Conference seed 1-7 for playoff teams, 0 otherwise. Only meaningful (final) once
+                    # the regular season is over; before that it is ESPN's projection.
+                    "playoff_seed": seed if 1 <= seed <= 7 else 0,
                     "year": str(year),
                 })
     if len(teams) != 32:
@@ -64,7 +68,7 @@ def main():
 
     teams = fetch(year)
     for t in teams:
-        print(f"{t['division']:<10} {t['division_rank']}  {t['team']:<24} {t['wins']}-{t['losses']}-{t['ties']}")
+        print(f"{t['division']:<10} {t['division_rank']}  {t['team']:<24} {t['wins']}-{t['losses']}-{t['ties']}  seed {t['playoff_seed'] or '-'}")
     if "--dry-run" in sys.argv:
         return
 

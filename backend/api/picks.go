@@ -162,6 +162,14 @@ func (app *application) picksStandings(w http.ResponseWriter, r *http.Request, p
 		return
 	}
 	output := app.calcLeaderBoard(userPicks, userProfile, seasonStandings[0])
+
+	// Add playoff bracket points (none until a user has locked in a bracket).
+	var playoffPicks []PlayoffPicks
+	if cur, err := app.dbClient.Database("NFL-Pickems").Collection("PlayoffPicks").Find(context.TODO(), filterByYear); err == nil {
+		cur.All(context.TODO(), &playoffPicks)
+	}
+	results, _ := app.loadPlayoffResults(context.TODO(), year)
+	output = addPlayoffScores(output, playoffPicks, results)
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(output)
 
@@ -192,10 +200,11 @@ func (app *application) calcLeaderBoard(userPicks []UserPicks, userProfiles []Us
 
 		// Create leaderboard entry
 		entry := LeaderBoard{
-			Id:      user.Id,
-			Name:    user.Name,
-			Picture: user.ProfilePic,
-			Score:   score,
+			Id:           user.Id,
+			Name:         user.Name,
+			Picture:      user.ProfilePic,
+			Score:        score,
+			RegularScore: score,
 		}
 
 		// Append to output slice

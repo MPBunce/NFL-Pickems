@@ -19,11 +19,11 @@
         },
         {
             title: 'Phase 2 · Playoff picks',
-            intro: 'Once the regular season ends, predict the playoffs. Coming soon.',
+            intro: 'Once the regular season ends and the playoff field is set, pick every playoff game.',
             steps: [
-                'Pick which teams advance in each round.',
-                'Choose your Super Bowl champion.',
-                'Submit your predictions to complete Phase 2.',
+                'Open Playoff Picks and choose the winner of each game. Later rounds are built from your own picks.',
+                'Pick your Super Bowl champion, then lock in your bracket.',
+                'Later rounds are worth more: 1, 2, 4 and 8 points per correct winner.',
             ],
         },
         {

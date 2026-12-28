@@ -50,7 +50,7 @@ Environment variables:
 | Variable           | Description                                                                 |
 |--------------------|-----------------------------------------------------------------------------|
 | `GOOGLE_CLIENT_ID` | **Required.** Google ID tokens are verified against this audience. Must match `VITE_GOOGLE_CLIENT_ID`; without it every authenticated request returns 401 |
-| `LOCKIN_DEADLINES` | Optional. Per-season pick deadlines, `2026=2026-09-10T20:20:00-04:00,...`. Seasons without an entry never close |
+| `LOCKIN_DEADLINES` | Optional. Pick deadlines, `2026=2026-09-10T20:20:00-04:00,playoffs-2026=2027-01-10T16:30:00-05:00`. Use `<year>` for division picks and `playoffs-<year>` for the bracket; anything without an entry never closes |
 | `JWT_SECRET`       | Optional, 32+ random characters. Signs session tokens for email+password sign-in; without it only Google sign-in works |
 | `CORS_ORIGINS`     | Optional, comma separated list of allowed origins. Defaults to the local Vite dev server |
 
@@ -77,6 +77,9 @@ Accounts: users can sign in with Google or with email + password. Signing in wit
 | POST   | `/v1/auth/google`            | No   | `{credential}` (Google ID token) signs in, links or creates the account, returns `{token, user}` |
 | POST   | `/v1/auth/password`          | Yes  | `{currentPassword, newPassword}` adds or changes the password |
 | GET    | `/v1/lockin/status/:year`    | No   | `{year, deadline, open}`: whether picks are still open |
+| GET    | `/v1/playoffs/:year/bracket` | No   | Playoff field (once final), actual results so far, deadline, round points |
+| GET    | `/v1/playoffs/:year/picks`   | Yes  | The user's locked playoff bracket and its score     |
+| POST   | `/v1/playoffs/:year/picks`   | Yes  | `{rounds}`: lock in a playoff bracket (one per user and season) |
 | GET    | `/v1/user`                   | Yes  | Returns the user's profile                          |
 | GET    | `/v1/get/picks/:year`        | Yes  | The signed-in user's picks for a season             |
 | POST   | `/v1/lockin/picks/:year`     | Yes  | Lock in 32 picks for a season (one submission per year) |
@@ -130,10 +133,18 @@ python seed_fake_users.py 2026   # add them (standings for that season must alre
 python seed_fake_users.py --remove   # delete every fake user and their picks
 ```
 
-## Playoff data (for the playoff picks feature)
+## Playoff picks
 
-The playoff picks page is not built yet. ESPN's public API (the same one used for standings) has what it needs:
+After the regular season ends, **Playoff Picks** lets users fill in a bracket: they pick the winner of every game, and each later round is built from their own picks using NFL reseeding (the 1 seed plays the lowest remaining seed). A complete bracket is 13 picks (6 wild card, 4 divisional, 2 conference, 1 Super Bowl). Like division picks, a bracket is locked once submitted.
 
-- **Who is in the bracket:** the standings call (`/apis/v2/sports/football/nfl/standings?season=YYYY&level=3`) returns a `playoffSeed` per team. Seeds 1 to 7 in each conference are the playoff teams; higher numbers are eliminated or not yet clinched. The field is final once the regular season ends.
-- **Bracket shape:** fixed by seed. The 1 seed has a bye, and the wild card round is 2 v 7, 3 v 6 and 4 v 5; the remaining rounds are reseeded, so the pairings after round one depend on results.
-- **Actual results (for scoring):** the scoreboard call (`/apis/site/v2/sports/football/nfl/scoreboard?dates=YYYY&seasontype=3&week=N`) lists postseason games with teams, winners and the round name (`notes[0].headline`, for example "AFC Wild Card Playoffs"). Postseason week 1 is wild card (6 games), 2 divisional (4), 3 conference championships (2) and 5 the Super Bowl (1); week 4 is the Pro Bowl and has no playoff games. These calls were checked against the 2025 season; they are unofficial and can change without notice.
+- **Scoring:** each pick that correctly names a team that won in that round scores, wherever it came from in your bracket: Wild Card 1, Divisional 2, Conference Championship 4, Super Bowl 8 (change `playoffRoundPoints` in `backend/api/playoffs.go`). Playoff points are added to the leaderboard total, which also shows the season and playoff parts separately.
+- **When it opens:** the bracket is available once every team has played 17 games and each conference has seeds 1 to 7 in the stored standings. Before that the API reports `ready: false`, because stored seeds are only projections mid-season.
+- **Deadline:** `playoffs-<year>` in `LOCKIN_DEADLINES`, enforced the same way as division picks.
+- **Validation:** the API rejects a bracket whose rounds don't follow from each other.
+
+Data comes from ESPN's public API, loaded by Python scripts in `scraping/` (the Go API only reads what they store):
+
+1. `python season_espn.py <year>` stores standings, including each playoff team's conference seed (`playoff_seed`, 1 to 7). Run it after the regular season ends so the field is final.
+2. `python playoffs_espn.py <year>` stores the winners of each completed round (collection `Playoff Results`). Run it after each round to update scores.
+
+The calls behind these (verified against the 2025 season; unofficial, so they could change without notice) are `/apis/v2/sports/football/nfl/standings?season=YYYY&level=3` for seeds and `/apis/site/v2/sports/football/nfl/scoreboard?dates=YYYY&seasontype=3&week=N` for results. Postseason weeks are 1 wild card, 2 divisional, 3 conference championships and 5 Super Bowl (week 4 is the Pro Bowl).

@@ -52,7 +52,9 @@
                     <tr>
                         <th scope="col" class="w-20 px-4 py-3">Rank</th>
                         <th scope="col" class="px-4 py-3">Player</th>
-                        <th scope="col" class="px-4 py-3 text-right">Score</th>
+                        <th scope="col" class="hidden px-4 py-3 text-right sm:table-cell">Season</th>
+                        <th scope="col" class="hidden px-4 py-3 text-right sm:table-cell">Playoffs</th>
+                        <th scope="col" class="px-4 py-3 text-right">Total</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-neutral-800">
@@ -69,6 +71,8 @@
                                 <span v-if="item.isMe" class="rounded-full bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white">You</span>
                             </div>
                         </td>
+                        <td class="hidden px-4 py-3 text-right tabular-nums text-neutral-400 sm:table-cell">{{ item.RegularScore ?? item.Score }}</td>
+                        <td class="hidden px-4 py-3 text-right tabular-nums text-neutral-400 sm:table-cell">{{ item.PlayoffScore ?? 0 }}</td>
                         <td class="px-4 py-3 text-right text-xl font-semibold tabular-nums text-white">{{ item.Score }}</td>
                     </tr>
                 </tbody>

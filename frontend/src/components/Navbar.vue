@@ -47,6 +47,9 @@
                 <li v-if="auth.isAuthenticated">
                     <router-link to="/SeasonPicks" :class="linkClass('SeasonPicks')" @click="open = false">My Picks</router-link>
                 </li>
+                <li v-if="auth.isAuthenticated">
+                    <router-link to="/PlayoffsPicks" :class="linkClass('PlayoffsPicks')" @click="open = false">Playoff Picks</router-link>
+                </li>
                 <li v-for="l in links" :key="l.to">
                     <router-link :to="l.to" :class="linkClass(l.name)" @click="open = false">{{ l.label }}</router-link>
                 </li>

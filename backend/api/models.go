@@ -17,6 +17,7 @@ type TeamData struct {
 	Ties         int    `json:"ties" bson:"ties"`
 	Division     string `json:"division" bson:"division"`
 	DivisionRank int    `json:"division_rank" bson:"division_rank"`
+	PlayoffSeed  int    `json:"playoff_seed" bson:"playoff_seed"`
 	Year         string `json:"year" bson:"year"`
 }
 
@@ -64,8 +65,10 @@ type UserGuess struct {
 }
 
 type LeaderBoard struct {
-	Id      string
-	Name    string
-	Picture string
-	Score   int
+	Id           string
+	Name         string
+	Picture      string
+	Score        int // RegularScore + PlayoffScore
+	RegularScore int
+	PlayoffScore int
 }
