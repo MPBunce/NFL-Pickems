@@ -14,6 +14,8 @@ export const yearStore = defineStore('yearStore', {
         year: saved() || current_year,
         currentYear: current_year,
         years: [current_year],
+        // Lock-in window for the viewed season: deadline is an ISO string or null (no deadline).
+        lockin: { deadline: null, open: true },
     }),
     getters: {
         isCurrent: (state) => state.year === state.currentYear,
@@ -22,6 +24,15 @@ export const yearStore = defineStore('yearStore', {
         setYear(year) {
             this.year = String(year)
             try { localStorage.setItem('year', this.year) } catch { /* storage unavailable */ }
+        },
+        // The server enforces the deadline; this only lets the UI show it and hide the form once closed.
+        async loadLockin() {
+            try {
+                const res = await axios.get(`${base_url}/v1/lockin/status/${this.year}`)
+                this.lockin = { deadline: res.data.deadline || null, open: res.data.open !== false }
+            } catch (error) {
+                this.lockin = { deadline: null, open: true }
+            }
         },
         // Seasons that have standings data, newest first.
         async loadYears() {

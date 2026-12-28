@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"github.com/julienschmidt/httprouter"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 )
 
 func (app *application) picksCollection() *mongo.Collection {
@@ -35,6 +37,10 @@ func (app *application) lockinPicks(w http.ResponseWriter, r *http.Request, ps h
 	}
 
 	year := ps.ByName("year")
+	if st := app.lockinState(year, time.Now()); !st.Open {
+		writeError(w, http.StatusForbidden, fmt.Sprintf("Picks for the %s season closed on %s.", year, st.Deadline.Format("Jan 2, 2006 15:04 MST")))
+		return
+	}
 	var inputPicks []UserGuess
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&inputPicks); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid picks.")

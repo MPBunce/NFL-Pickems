@@ -50,6 +50,7 @@ Environment variables:
 | Variable           | Description                                                                 |
 |--------------------|-----------------------------------------------------------------------------|
 | `GOOGLE_CLIENT_ID` | **Required.** Google ID tokens are verified against this audience. Must match `VITE_GOOGLE_CLIENT_ID`; without it every authenticated request returns 401 |
+| `LOCKIN_DEADLINES` | Optional. Per-season pick deadlines, `2026=2026-09-10T20:20:00-04:00,...`. Seasons without an entry never close |
 | `JWT_SECRET`       | Optional, 32+ random characters. Signs session tokens for email+password sign-in; without it only Google sign-in works |
 | `CORS_ORIGINS`     | Optional, comma separated list of allowed origins. Defaults to the local Vite dev server |
 
@@ -75,6 +76,7 @@ Accounts: users can sign in with Google or with email + password. Signing in wit
 | POST   | `/v1/auth/login`             | No   | `{email, password}` returns `{token, user}`         |
 | POST   | `/v1/auth/google`            | No   | `{credential}` (Google ID token) signs in, links or creates the account, returns `{token, user}` |
 | POST   | `/v1/auth/password`          | Yes  | `{currentPassword, newPassword}` adds or changes the password |
+| GET    | `/v1/lockin/status/:year`    | No   | `{year, deadline, open}`: whether picks are still open |
 | GET    | `/v1/user`                   | Yes  | Returns the user's profile                          |
 | GET    | `/v1/get/picks/:year`        | Yes  | The signed-in user's picks for a season             |
 | POST   | `/v1/lockin/picks/:year`     | Yes  | Lock in 32 picks for a season (one submission per year) |
@@ -91,7 +93,13 @@ Locking in is **per user, per season, and permanent**:
 - To start a new season: load its standings (see below), then set `VITE_YEAR` to the new year and rebuild or redeploy the frontend.
 - Picks are stored with the id `<userId>:<year>`, so the same user can lock in every season. (Older rows keyed by user id alone are still read.)
 
-**There is no lock-in deadline.** Nothing in the frontend or the API checks a date: picks stay open for as long as `VITE_YEAR` points at that season. The lock-in screen starts from the current stored standings, and the API accepts a submission for any year in the URL. If you want a real cutoff (for example "picks close at the first kickoff"), it needs to be enforced in the API, because the frontend alone can be bypassed.
+**Deadline.** Set `LOCKIN_DEADLINES` on the backend to close picks for a season at a specific time, for example the first kickoff:
+
+```
+LOCKIN_DEADLINES=2026=2026-09-10T20:20:00-04:00,2027=2027-09-09T20:20:00-04:00
+```
+
+Each entry is `<season>=<RFC 3339 time>`; use an explicit offset or `Z`. The API rejects lock-ins after the deadline with a 403, and `GET /v1/lockin/status/:year` reports `{year, deadline, open}`. The My Picks screen shows a countdown while open and a "closed" message afterwards. A season with no entry has **no deadline** and stays open, so set one for each new season. A malformed value stops the server at startup rather than leaving a season silently open. Times are enforced against the server's clock.
 
 ## Scraping standings
 
@@ -121,3 +129,11 @@ If you ever need to enter a season by hand, `import_csv.py` loads a CSV in the f
 python seed_fake_users.py 2026   # add them (standings for that season must already be loaded)
 python seed_fake_users.py --remove   # delete every fake user and their picks
 ```
+
+## Playoff data (for the playoff picks feature)
+
+The playoff picks page is not built yet. ESPN's public API (the same one used for standings) has what it needs:
+
+- **Who is in the bracket:** the standings call (`/apis/v2/sports/football/nfl/standings?season=YYYY&level=3`) returns a `playoffSeed` per team. Seeds 1 to 7 in each conference are the playoff teams; higher numbers are eliminated or not yet clinched. The field is final once the regular season ends.
+- **Bracket shape:** fixed by seed. The 1 seed has a bye, and the wild card round is 2 v 7, 3 v 6 and 4 v 5; the remaining rounds are reseeded, so the pairings after round one depend on results.
+- **Actual results (for scoring):** the scoreboard call (`/apis/site/v2/sports/football/nfl/scoreboard?dates=YYYY&seasontype=3&week=N`) lists postseason games with teams, winners and the round name (`notes[0].headline`, for example "AFC Wild Card Playoffs"). Postseason week 1 is wild card (6 games), 2 divisional (4), 3 conference championships (2) and 5 the Super Bowl (1); week 4 is the Pro Bowl and has no playoff games. These calls were checked against the 2025 season; they are unofficial and can change without notice.

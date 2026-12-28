@@ -29,6 +29,7 @@ func (app *application) routes() *httprouter.Router {
 	//Picks
 	router.GET("/v1/get/picks/:year", app.getPicks)
 	router.POST("/v1/lockin/picks/:year", app.lockinPicks)
+	router.GET("/v1/lockin/status/:year", app.lockinStatusHandler)
 
 	//Leaderboard
 	router.GET("/v1/leaderboard/:year", app.picksStandings)

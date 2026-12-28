@@ -32,6 +32,7 @@ type application struct {
 	jwtSecret    []byte
 	verifyGoogle func(ctx context.Context, credential string) (googleIdentity, error)
 	limiter      *attemptLimiter
+	deadlines    map[string]time.Time // season -> lock-in deadline (LOCKIN_DEADLINES)
 }
 
 func main() {
@@ -80,6 +81,14 @@ func main() {
 		jwtSecret = nil
 	}
 
+	deadlines, err := parseDeadlines(os.Getenv("LOCKIN_DEADLINES"))
+	if err != nil {
+		logger.Fatal(err)
+	}
+	for year, d := range deadlines {
+		logger.Printf("picks for %s close at %s", year, d.Format(time.RFC1123))
+	}
+
 	app := &application{
 		config:       cfg,
 		logger:       logger,
@@ -88,6 +97,7 @@ func main() {
 		jwtSecret:    jwtSecret,
 		verifyGoogle: verifyGoogleCredential,
 		limiter:      newAttemptLimiter(10, 15*time.Minute),
+		deadlines:    deadlines,
 	}
 
 	srv := &http.Server{
@@ -100,7 +110,7 @@ func main() {
 
 	logger.Printf("starting %s server on %s", cfg.env, srv.Addr)
 
-	err := srv.ListenAndServe()
+	err = srv.ListenAndServe()
 	logger.Fatal(err)
 
 }

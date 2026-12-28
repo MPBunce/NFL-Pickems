@@ -21,7 +21,7 @@
     const load = async () => {
         loading.value = true;
         justLocked.value = false;
-        await Promise.all([picksStoreInstance.getPicks(), nflSeason.getStandings()]);
+        await Promise.all([picksStoreInstance.getPicks(), nflSeason.getStandings(), years.loadLockin()]);
         loading.value = false;
     };
 
@@ -40,6 +40,8 @@
         }
         return correct;
     });
+    const closedOn = computed(() =>
+        years.lockin.deadline ? new Date(years.lockin.deadline).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
     const total = computed(() => (picksStoreInstance.picks || []).length);
 </script>
 
@@ -57,8 +59,11 @@
         </div>
 
         <template v-else-if="!hasPicks">
-            <PicksLockin v-if="years.isCurrent" :key="years.year" :regularSeason="nflSeason.standings"
+            <PicksLockin v-if="years.isCurrent && years.lockin.open" :key="years.year" :regularSeason="nflSeason.standings"
                          @locked="justLocked = true" />
+            <p v-else-if="years.isCurrent" class="px-4 py-24 text-center text-neutral-400">
+                Picks for the {{ years.year }} season closed on {{ closedOn }}, and you didn't lock any in.
+            </p>
             <p v-else class="px-4 py-24 text-center text-neutral-400">
                 You didn't lock in picks for the {{ years.year }} season.
             </p>

@@ -1,5 +1,5 @@
 <script setup>
-  import { reactive, ref, computed, watch } from 'vue'
+  import { reactive, ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
   import { VueDraggableNext } from 'vue-draggable-next'
   import { picksStore } from '../store/picksStore'
   import { yearStore } from '../store/yearStore'
@@ -31,6 +31,24 @@
     if (to < 0 || to >= list.length) return
     list.splice(to, 0, list.splice(index, 1)[0])
   }
+
+  // Deadline countdown (the server is what actually enforces it).
+  const now = ref(Date.now())
+  let timer
+  onMounted(() => { timer = setInterval(() => { now.value = Date.now() }, 30000) })
+  onBeforeUnmount(() => clearInterval(timer))
+
+  const deadlineText = computed(() => {
+    if (!years.lockin.deadline) return ''
+    const at = new Date(years.lockin.deadline)
+    const ms = at.getTime() - now.value
+    const when = at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+    if (ms <= 0) return `Picks closed on ${when}.`
+    const mins = Math.floor(ms / 60000)
+    const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60
+    const left = d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`
+    return `Picks close ${when} (${left} left).`
+  })
 
   const confirmOpen = ref(false)
   const submitting = ref(false)
@@ -74,6 +92,7 @@
         Order each division from projected first to last. Drag teams by the handle, or use the arrows.
         Picks can't be changed once you lock them in.
       </p>
+      <p v-if="deadlineText" class="mt-2 text-sm font-medium text-amber-300">{{ deadlineText }}</p>
     </div>
 
     <p v-if="!ready" role="alert" class="rounded-xl border border-neutral-800 bg-neutral-900 p-8 text-center text-neutral-400">
