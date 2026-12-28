@@ -8,8 +8,6 @@ import GoogleSignInPlugin from "vue3-google-signin"
 const myClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 const pinia = createPinia()
 
-console.log(myClientId)
-
 createApp(App)
     .use(router)
     .use(pinia)

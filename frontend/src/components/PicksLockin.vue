@@ -1,444 +1,133 @@
 <script setup>
+  import { reactive, ref, computed, watch } from 'vue'
+  import { VueDraggableNext } from 'vue-draggable-next'
+  import { picksStore } from '../store/picksStore'
+  import { yearStore } from '../store/yearStore'
+  import { CONFERENCES, DIVISIONS, groupByDivision } from '../utils/teams'
+  import DivisionPanel from './DivisionPanel.vue'
+  import TeamLogo from './TeamLogo.vue'
+  import ConfirmDialog from './ConfirmDialog.vue'
 
-    import { ref, onMounted } from 'vue';
-    import { VueDraggableNext } from 'vue-draggable-next'
-    import { picksStore } from '../store/picksStore'
-    import { yearStore } from '../store/yearStore'
+  const props = defineProps({
+    regularSeason: Array,
+  })
+  const emit = defineEmits(['locked'])
 
+  const picksInstance = picksStore()
+  const years = yearStore()
 
-    const picksInstance = picksStore()
-    const year = yearStore().year
+  // One editable, ordered list per division.
+  const groups = reactive(Object.fromEntries(DIVISIONS.map((d) => [d, []])))
+  watch(() => props.regularSeason, (teams) => {
+    const grouped = groupByDivision(teams)
+    for (const d of DIVISIONS) groups[d] = grouped[d].slice()
+  }, { immediate: true })
 
-    const props = defineProps({
-        regularSeason: Array,
-    });
+  const ready = computed(() => DIVISIONS.every((d) => groups[d].length > 0))
 
-    const afcEastSeason = ref(null);
-    const afcNorthSeason = ref(null);
-    const afcWestSeason = ref(null);
-    const afcSouthSeason = ref(null);
+  const move = (division, index, delta) => {
+    const list = groups[division]
+    const to = index + delta
+    if (to < 0 || to >= list.length) return
+    list.splice(to, 0, list.splice(index, 1)[0])
+  }
 
-    const nfcEastSeason = ref(null);
-    const nfcNorthSeason = ref(null);
-    const nfcWestSeason = ref(null);
-    const nfcSouthSeason = ref(null);
+  const confirmOpen = ref(false)
+  const submitting = ref(false)
+  const error = ref('')
 
+  const openConfirm = () => {
+    error.value = ''
+    confirmOpen.value = true
+  }
 
-    onMounted(async () => {
+  const lockin = async () => {
+    const year = years.year
+    const payload = DIVISIONS.flatMap((d) =>
+      groups[d].map((team, i) => ({
+        team: team.team,
+        division: team.division,
+        division_rank: i + 1,
+        year,
+      }))
+    )
 
-        if(props.regularSeason){
-
-            //AFC
-            afcEastSeason.value = props.regularSeason.filter(pick => pick.division.trim() === 'AFC East');
-            afcNorthSeason.value = props.regularSeason.filter(pick => pick.division.trim() === 'AFC North');
-            afcWestSeason.value = props.regularSeason.filter(pick => pick.division.trim() === 'AFC West');
-            afcSouthSeason.value = props.regularSeason.filter(pick => pick.division.trim() === 'AFC South');
-
-            //NFC
-            nfcEastSeason.value = props.regularSeason.filter(pick => pick.division.trim() === 'NFC East');
-            nfcNorthSeason.value = props.regularSeason.filter(pick => pick.division.trim() === 'NFC North');
-            nfcWestSeason.value = props.regularSeason.filter(pick => pick.division.trim() === 'NFC West');
-            nfcSouthSeason.value = props.regularSeason.filter(pick => pick.division.trim() === 'NFC South');  
-        }
-
-    });
-
-    //AFC
-    const newAfcEastSeason = ref([]);
-    const handleAfcEastSeasonChange = (newOrder) => {
-        newAfcEastSeason.value = newOrder;
+    submitting.value = true
+    error.value = ''
+    try {
+      await picksInstance.lockInPicks(payload)
+      confirmOpen.value = false
+      emit('locked')
+    } catch (e) {
+      error.value = e?.response?.data?.error || 'Could not lock in your picks. Please try again.'
+    } finally {
+      submitting.value = false
     }
-
-    const newAfcNorthSeason = ref([]);
-    const handleAfcNorthSeasonChange = (newOrder) => {
-        newAfcNorthSeason.value = newOrder;
-    }
-
-    const newAfcWestSeason = ref([]);
-    const handleAfcWestSeasonChange = (newOrder) => {
-        newAfcWestSeason.value = newOrder;
-    }
-
-    const newAfcSouthSeason = ref([]);
-    const handleAfcSouthSeasonChange = (newOrder) => {
-        newAfcSouthSeason.value = newOrder;
-    }
-
-    //NFC
-    const newNfcEastSeason = ref([]);
-    const handleNfcEastSeasonChange = (newOrder) => {
-        newNfcEastSeason.value = newOrder;
-    }
-
-    const newNfcNorthSeason = ref([]);
-    const handleNfcNorthSeasonChange = (newOrder) => {
-        newNfcNorthSeason.value = newOrder;
-    }
-
-    const newNfcWestSeason = ref([]);
-    const handleNfcWestSeasonChange = (newOrder) => {
-        newNfcWestSeason.value = newOrder;
-    }
-
-    const newNfcSouthSeason = ref([]);
-    const handleNfcSouthSeasonChange = (newOrder) => {
-        newNfcSouthSeason.value = newOrder;
-    }
-
-
-    const lockin = async () => {
-        const this_year = yearStore().year
-        const lockin_array = []
-        console.log("lockin")
-        //AFC
-        for (let i = 0; i < afcEastSeason.value.length; i++) {
-            const team = afcEastSeason.value[i];
-            const data = {
-                "team": team.team,
-                "division": team.division,
-                "division_rank": i + 1,
-                "year": this_year,
-            };
-            lockin_array.push(data);
-        }
-        for (let i = 0; i < afcNorthSeason.value.length; i++) {
-            const team = afcNorthSeason.value[i];
-            const data = {
-                "team": team.team,
-                "division": team.division,
-                "division_rank": i + 1,
-                "year": this_year,
-            };
-            lockin_array.push(data);
-        }
-        for (let i = 0; i < afcWestSeason.value.length; i++) {
-            const team = afcWestSeason.value[i];
-            const data = {
-                "team": team.team,
-                "division": team.division,
-                "division_rank": i + 1,
-                "year": this_year,
-            };
-            lockin_array.push(data);
-        }
-        for (let i = 0; i < afcSouthSeason.value.length; i++) {
-            const team = afcSouthSeason.value[i];
-            const data = {
-                "team": team.team,
-                "division": team.division,
-                "division_rank": i + 1,
-                "year": this_year,
-            };
-            lockin_array.push(data);
-        }
-
-        //NFC
-        for (let i = 0; i < nfcEastSeason.value.length; i++) {
-            const team = nfcEastSeason.value[i];
-            const data = {
-                "team": team.team,
-                "division": team.division,
-                "division_rank": i + 1,
-                "year": this_year,
-            };
-            lockin_array.push(data);
-        }
-        for (let i = 0; i < nfcNorthSeason.value.length; i++) {
-            const team = nfcNorthSeason.value[i];
-            const data = {
-                "team": team.team,
-                "division": team.division,
-                "division_rank": i + 1,
-                "year": this_year,
-            };
-            lockin_array.push(data);
-        }
-        for (let i = 0; i < nfcSouthSeason.value.length; i++) {
-            const team = nfcSouthSeason.value[i];
-            const data = {
-                "team": team.team,
-                "division": team.division,
-                "division_rank": i + 1,
-                "year": this_year,
-            };
-            lockin_array.push(data);
-        }
-        for (let i = 0; i < nfcWestSeason.value.length; i++) {
-            const team = nfcWestSeason.value[i];
-            const data = {
-                "team": team.team,
-                "division": team.division,
-                "division_rank": i + 1,
-                "year": this_year,
-            };
-            lockin_array.push(data);
-        }
-        console.log(lockin_array)
-        
-        try{
-
-            await picksInstance.lockInPicks(lockin_array)
-        } catch (error){
-            window.alert(error?.response?.data?.error || 'Could not lock in picks. Please try again.')
-        }
-
-    }
-
-    const getTeamLogoUrl = (teamName) => {
-        const imagePath = "src/assets/";
-        const sanitizedTeamName = teamName.replace(/\s+/g, "_");
-        return imagePath + sanitizedTeamName + ".png";
-    }
-
+  }
 </script>
 
 <template>
+  <div class="mx-auto max-w-[110rem] px-4 pb-4">
+    <div class="my-6 text-center">
+      <h1 class="text-3xl font-bold text-white">Make your {{ years.year }} picks</h1>
+      <p class="mx-auto mt-2 max-w-2xl text-neutral-400">
+        Order each division from projected first to last. Drag teams by the handle, or use the arrows.
+        Picks can't be changed once you lock them in.
+      </p>
+    </div>
 
-    <div class="text-center my-4">
-        <h1 class="my-4 pt-4 text-white text-2xl font-mono">Lock in your picks for the {{ year }} season!</h1>       
-        <button @click="lockin()" type="button" class="text-center rounded max-w-sm w-full bg-gradient-to-r from-green-400 to-blue-500 hover:from-pink-500 hover:to-yellow-500 text-white text-2xl uppercase font-bold shadow-md mx-auto p-5">
-            <div>LOCKIN</div>
+    <p v-if="!ready" role="alert" class="rounded-xl border border-neutral-800 bg-neutral-900 p-8 text-center text-neutral-400">
+      Team data isn't available right now, so picks can't be made yet. Please try again shortly.
+    </p>
+
+    <template v-else>
+      <div v-for="conf in CONFERENCES" :key="conf.name" class="mb-8">
+        <h2 class="mb-3 text-sm font-semibold uppercase tracking-widest text-neutral-500">{{ conf.name }}</h2>
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-4">
+          <DivisionPanel v-for="d in conf.divisions" :key="d" :division="d">
+            <VueDraggableNext :list="groups[d]" handle=".drag-handle" :animation="150" ghost-class="opacity-40"
+                              class="divide-y divide-neutral-800 border-t border-neutral-800">
+              <div v-for="(team, index) in groups[d]" :key="team.team"
+                   class="flex items-center gap-3 bg-neutral-900 px-3 py-2">
+                <span class="w-6 text-center text-lg font-semibold tabular-nums text-neutral-400">{{ index + 1 }}</span>
+                <TeamLogo :team="team.team" />
+                <span class="min-w-0 flex-1 truncate text-white">{{ team.team }}</span>
+                <div class="flex items-center">
+                  <button type="button" :disabled="index === 0" :aria-label="`Move ${team.team} up`"
+                          class="rounded p-1.5 text-neutral-400 hover:bg-neutral-800 hover:text-white disabled:opacity-25 disabled:hover:bg-transparent"
+                          @click="move(d, index, -1)">
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 5l6 8H4z"/></svg>
+                  </button>
+                  <button type="button" :disabled="index === groups[d].length - 1" :aria-label="`Move ${team.team} down`"
+                          class="rounded p-1.5 text-neutral-400 hover:bg-neutral-800 hover:text-white disabled:opacity-25 disabled:hover:bg-transparent"
+                          @click="move(d, index, 1)">
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10 15L4 7h12z"/></svg>
+                  </button>
+                  <span class="drag-handle cursor-grab touch-none rounded p-1.5 text-neutral-500 hover:text-white active:cursor-grabbing"
+                        title="Drag to reorder" aria-hidden="true">
+                    <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M0 3h20v2H0V3zm0 6h20v2H0V9zm0 6h20v2H0v-2z"/></svg>
+                  </span>
+                </div>
+              </div>
+            </VueDraggableNext>
+          </DivisionPanel>
+        </div>
+      </div>
+    </template>
+
+    <div v-if="ready" class="sticky bottom-0 -mx-4 border-t border-neutral-800 bg-neutral-950/95 px-4 py-3 backdrop-blur">
+      <div class="mx-auto flex max-w-3xl items-center justify-between gap-4">
+        <p class="hidden text-sm text-neutral-400 sm:block">Happy with your order in all 8 divisions?</p>
+        <button type="button" @click="openConfirm"
+                class="w-full rounded-full bg-blue-600 px-6 py-3 text-base font-semibold text-white shadow-lg hover:bg-blue-500 sm:w-auto">
+          Lock in my picks
         </button>
+      </div>
     </div>
 
-
-    <div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-4 gap-2 text-white mb-8">
-
-
-        <div class="rounded mx-4">
-            <div class="bg-neutral-900">
-                <div class="">
-                    <h1 class="my-2 py-4 ml-4 text-white text-2xl">AFC North</h1>
-                </div>
-                <VueDraggableNext class="bg-neutral-800 cursor-pointer dragArea list-group w-full divide-y divide-black" :list="afcNorthSeason" @change="handleAfcNorthSeasonChange">
-                    <div
-                        class="flex flex-row"
-                        v-for="(team, index) in afcNorthSeason"
-                        :key="team.id"
-                    >
-
-                        <div class="basis-1/4 bg-neutral-950 text-center py-6 text-lg">{{ index + 1 }} </div>
-                        <div class="basis-1/4 object-center ml-4 mt-4">
-                            <img class="w-10 h-10 object-center" :src="getTeamLogoUrl(team.team)">
-                        </div>
-
-                        <div class="basis-3/4 mt-6">{{ team.team }}</div>
-                        <div class="mr-2 mt-6">
-                            <svg class="fill-current h-6 w-10 text-neutral-900" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M0 3h20v2H0V3zm0 6h20v2H0V9zm0 6h20v2H0v-2z"/>
-                            </svg>
-                        </div>
-
-                    </div>
-                </VueDraggableNext>
-            </div>
-
-        </div>
-
-        
-        <div class="rounded mx-4">
-            <div class="bg-neutral-900">
-                <div class="">
-                    <h1 class="my-2 py-4 ml-4 text-white text-2xl">AFC East</h1>
-                </div>
-                <VueDraggableNext class="bg-neutral-800 cursor-pointer dragArea list-group w-full divide-y divide-black" :list="afcEastSeason" @change="handleAfcEastSeasonChange">
-                    <div
-                        class="flex flex-row"
-                        v-for="(team, index) in afcEastSeason"
-                        :key="team.id"
-                    >
-
-                        <div class="basis-1/4 bg-neutral-950 text-center py-6 text-lg">{{ index + 1 }} </div>
-                        <div class="basis-1/4 object-center ml-4 mt-4">
-                            <img class="w-10 h-10 object-center" :src="getTeamLogoUrl(team.team)">
-                        </div>
-
-                        <div class="basis-3/4 mt-6">{{ team.team }}</div>
-                        <div class="mr-2 mt-6">
-                            <svg class="fill-current h-6 w-10 text-neutral-900" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M0 3h20v2H0V3zm0 6h20v2H0V9zm0 6h20v2H0v-2z"/>
-                            </svg>
-                        </div>
-
-                    </div>
-                </VueDraggableNext>
-            </div>
-        </div>
-
-        <div class="rounded mx-4">
-            <div class="bg-neutral-900">
-                <div class="">
-                    <h1 class="my-2 py-4 ml-4 text-white text-2xl">AFC South</h1>
-                </div>
-                <VueDraggableNext class="bg-neutral-800 cursor-pointer dragArea list-group w-full divide-y divide-black" :list="afcSouthSeason" @change="handleAfcSouthSeasonChange">
-                    <div
-                        class="flex flex-row"
-                        v-for="(team, index) in afcSouthSeason"
-                        :key="team.id"
-                    >
-
-                        <div class="basis-1/4 bg-neutral-950 text-center py-6 text-lg">{{ index + 1 }} </div>
-                        <div class="basis-1/4 object-center ml-4 mt-4">
-                            <img class="w-10 h-10 object-center" :src="getTeamLogoUrl(team.team)">
-                        </div>
-
-                        <div class="basis-3/4 mt-6">{{ team.team }}</div>
-                        <div class="mr-2 mt-6">
-                            <svg class="fill-current h-6 w-10 text-neutral-900" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M0 3h20v2H0V3zm0 6h20v2H0V9zm0 6h20v2H0v-2z"/>
-                            </svg>
-                        </div>
-
-                    </div>
-                </VueDraggableNext>
-            </div>
-        </div>
-
-        <div class="rounded mx-4">
-            <div class="bg-neutral-900">
-                <div class="">
-                    <h1 class="my-2 py-4 ml-4 text-white text-2xl">AFC West</h1>
-                </div>
-                <VueDraggableNext class="bg-neutral-800 cursor-pointer dragArea list-group w-full divide-y divide-black" :list="afcWestSeason" @change="handleAfcWestSeasonChange">
-                    <div
-                        class="flex flex-row"
-                        v-for="(team, index) in afcWestSeason"
-                        :key="team.id"
-                    >
-
-                        <div class="basis-1/4 bg-neutral-950 text-center py-6 text-lg">{{ index + 1 }} </div>
-                        <div class="basis-1/4 object-center ml-4 mt-4">
-                            <img class="w-10 h-10 object-center" :src="getTeamLogoUrl(team.team)">
-                        </div>
-
-                        <div class="basis-3/4 mt-6">{{ team.team }}</div>
-                        <div class="mr-2 mt-6">
-                            <svg class="fill-current h-6 w-10 text-neutral-900" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M0 3h20v2H0V3zm0 6h20v2H0V9zm0 6h20v2H0v-2z"/>
-                            </svg>
-                        </div>
-
-                    </div>
-                </VueDraggableNext>
-            </div>
-        </div>
-
-        <div class="rounded mx-4">
-            <div class="bg-neutral-900">
-                <div class="">
-                    <h1 class="my-2 py-4 ml-4 text-white text-2xl">NFC North</h1>
-                </div>
-                <VueDraggableNext class="bg-neutral-800 cursor-pointer dragArea list-group w-full divide-y divide-black" :list="nfcNorthSeason" @change="handleNfcNorthSeasonChange">
-                    <div
-                        class="flex flex-row"
-                        v-for="(team, index) in nfcNorthSeason"
-                        :key="team.id"
-                    >
-
-                        <div class="basis-1/4 bg-neutral-950 text-center py-6 text-lg">{{ index + 1 }} </div>
-                        <div class="basis-1/4 object-center ml-4 mt-4">
-                            <img class="w-10 h-10 object-center" :src="getTeamLogoUrl(team.team)">
-                        </div>
-
-                        <div class="basis-3/4 mt-6">{{ team.team }}</div>
-                        <div class="mr-2 mt-6">
-                            <svg class="fill-current h-6 w-10 text-neutral-900" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M0 3h20v2H0V3zm0 6h20v2H0V9zm0 6h20v2H0v-2z"/>
-                            </svg>
-                        </div>
-
-                    </div>
-                </VueDraggableNext>
-            </div>
-        </div>
-
-        <div class="rounded mx-4">
-            <div class="bg-neutral-900">
-                <div class="">
-                    <h1 class="my-2 py-4 ml-4 text-white text-2xl">NFC East</h1>
-                </div>
-                <VueDraggableNext class="bg-neutral-800 cursor-pointer dragArea list-group w-full divide-y divide-black" :list="nfcEastSeason" @change="handleNfcEastSeasonChange">
-                    <div
-                        class="flex flex-row"
-                        v-for="(team, index) in nfcEastSeason"
-                        :key="team.id"
-                    >
-
-                        <div class="basis-1/4 bg-neutral-950 text-center py-6 text-lg">{{ index + 1 }} </div>
-                        <div class="basis-1/4 object-center ml-4 mt-4">
-                            <img class="w-10 h-10 object-center" :src="getTeamLogoUrl(team.team)">
-                        </div>
-
-                        <div class="basis-3/4 mt-6">{{ team.team }}</div>
-                        <div class="mr-2 mt-6">
-                            <svg class="fill-current h-6 w-10 text-neutral-900" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M0 3h20v2H0V3zm0 6h20v2H0V9zm0 6h20v2H0v-2z"/>
-                            </svg>
-                        </div>
-
-                    </div>
-                </VueDraggableNext>
-            </div>
-        </div>
-
-        <div class="rounded mx-4">
-            <div class="bg-neutral-900">
-                <div class="">
-                    <h1 class="my-2 py-4 ml-4 text-white text-2xl">NFC South</h1>
-                </div>
-                <VueDraggableNext class="bg-neutral-800 cursor-pointer dragArea list-group w-full divide-y divide-black" :list="nfcSouthSeason" @change="handleNfcSouthSeasonChange">
-                    <div
-                        class="flex flex-row"
-                        v-for="(team, index) in nfcSouthSeason"
-                        :key="team.id"
-                    >
-
-                        <div class="basis-1/4 bg-neutral-950 text-center py-6 text-lg">{{ index + 1 }} </div>
-                        <div class="basis-1/4 object-center ml-4 mt-4">
-                            <img class="w-10 h-10 object-center" :src="getTeamLogoUrl(team.team)">
-                        </div>
-
-                        <div class="basis-3/4 mt-6">{{ team.team }}</div>
-                        <div class="mr-2 mt-6">
-                            <svg class="fill-current h-6 w-10 text-neutral-900" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M0 3h20v2H0V3zm0 6h20v2H0V9zm0 6h20v2H0v-2z"/>
-                            </svg>
-                        </div>
-
-                    </div>
-                </VueDraggableNext>
-            </div>
-        </div>
-
-        <div class="rounded mx-4">
-            <div class="bg-neutral-900">
-                <div class="">
-                    <h1 class="my-2 py-4 ml-4 text-white text-2xl">NFC West</h1>
-                </div>
-                <VueDraggableNext class="bg-neutral-800 cursor-pointer dragArea list-group w-full divide-y divide-black" :list="nfcWestSeason" @change="handleNfcWestSeasonChange">
-                    <div
-                        class="flex flex-row"
-                        v-for="(team, index) in nfcWestSeason"
-                        :key="team.id"
-                    >
-
-                        <div class="basis-1/4 bg-neutral-950 text-center py-6 text-lg">{{ index + 1 }} </div>
-                        <div class="basis-1/4 object-center ml-4 mt-4">
-                            <img class="w-10 h-10 object-center" :src="getTeamLogoUrl(team.team)">
-                        </div>
-
-                        <div class="basis-3/4 mt-6">{{ team.team }}</div>
-                        <div class="mr-2 mt-6">
-                            <svg class="fill-current h-6 w-10 text-neutral-900" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M0 3h20v2H0V3zm0 6h20v2H0V9zm0 6h20v2H0v-2z"/>
-                            </svg>
-                        </div>
-
-                    </div>
-                </VueDraggableNext>
-            </div>
-        </div>
-
-    </div>
-
+    <ConfirmDialog :open="confirmOpen" title="Lock in your picks?" confirm-label="Lock in" :busy="submitting"
+                   :error="error" @confirm="lockin" @cancel="confirmOpen = false">
+      Your {{ years.year }} divisional picks will be saved and <strong class="text-white">can't be changed afterward</strong>.
+    </ConfirmDialog>
+  </div>
 </template>

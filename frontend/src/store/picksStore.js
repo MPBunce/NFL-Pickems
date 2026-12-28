@@ -26,7 +26,6 @@ export const picksStore = defineStore('picksStore', {
 
             try {
                 res = await axios.get(`${base_url}/v1/get/picks/${yearStore().year}`, {headers});
-                console.log(res.data)
                 this.picks = res.data.picks;
             } catch (error) {
                 console.log("Error:", error.message);

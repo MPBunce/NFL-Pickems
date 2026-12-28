@@ -1,65 +1,78 @@
 <script setup>
     import Navbar from '../components/Navbar.vue';
     import { authStore } from '../store/authStore.js'
-    import { ref } from 'vue';
-    import router from '../router'
+    import { yearStore } from '../store/yearStore';
 
     const auth = authStore();
+    const years = yearStore();
 
-
+    const phases = [
+        {
+            title: 'Phase 1 · Pre-season picks',
+            intro: 'Before the season starts, predict how every division will finish.',
+            steps: [
+                'Sign in with Google.',
+                'Open My Picks and order the four teams in each of the eight divisions.',
+                'Lock in your picks. They can\'t be changed afterward.',
+                'Follow along on the NFL Standings page as the season plays out.',
+            ],
+        },
+        {
+            title: 'Phase 2 · Playoff picks',
+            intro: 'Once the regular season ends, predict the playoffs. Coming soon.',
+            steps: [
+                'Pick which teams advance in each round.',
+                'Choose your Super Bowl champion.',
+                'Submit your predictions to complete Phase 2.',
+            ],
+        },
+        {
+            title: 'Scoring & leaderboard',
+            intro: 'Every correct prediction earns a point.',
+            steps: [
+                'Your picks are compared to the final division standings.',
+                'Track your score and see how you stack up on the Leaderboard.',
+            ],
+        },
+    ]
 </script>
 
-
 <template>
-
     <Navbar/>
 
-    <div class="flex flex-col items-center justify-center px-8 py-8 mx-auto">
-        <div class="w-full text-white bg-neutral-800 rounded">
-            <div class="p-6 space-y-4 text-center text-2xl">
-                <h1>About This Application</h1>
-            </div>
-            <div class="p-6 space-y-2">
-                NFL Pickems is a prediction game that allows you to forecast divisional standings in all eight NFL conferences and make playoff predictions!
-            </div>
-
-            <h2 class="p-6 space-y-4">How to Use the App:</h2>            
-            <div class="ml-6">
-                <ol>
-
-                    <li class="mt-4 font-bold"><a class="border-b-2">Phase 1 - Pre-Season Predictions</a></li>
-                    <p class="my-2">Before the NFL season begins, you can make your regular season picks. Here's how:</p>
-                    <ul class="sm:ml-20">
-                        <li>- Create an account if you don't have one!</li>
-                        <li>- Login and access the Season Picks section.</li>
-                        <li>- Predict the divisional standings for all eight NFL conferences based on your football knowledge and insights.</li>
-                        <li>- Lock in your selections to submit your pre-season predictions!</li>
-                        <li>- Follow along and see how the season shakes out in the NFL Standings tab.</li>
-                    </ul>
-
-                    <li class="mt-4 font-bold"><a class="border-b-2">Phase 2 - Playoff Predictions</a></li>
-                    <p class="my-2">Once the regular season ends, it's time to predict the playoff outcomes:</p>
-                    <ul class="sm:ml-20">
-                        <li>- Login and navigate to the Playoff Picks section.</li>
-                        <li>- Make your predictions for which teams will advance and ultimately emerged as the Super Bowl champion.</li>
-                        <li>- Submit your playoff predictions to complete Phase 2.</li>
-                    </ul>
-
-                    <li class="mt-4 font-bold"><a class="border-b-2">Scoring and Leaderboard</a></li>
-                    <p class="my-2">Stay engaged and competitive with our scoring system and leaderboard:</p>
-                    <ul class="sm:ml-20">
-                        <li>- For each correct prediction you make, you will earn a point.</li>
-                        <li>- Track your total score and see how your predictions stack up against others in the leaderboard tab.</li>
-                    </ul>
-
-                </ol>
-            </div>
-            <p class="p-6 space-y-4 mt-8">
-                Feel free to contribute to the project on <a class="underline" href="https://github.com/MPBunce/NFL-Pickems">GitHub</a>. This app was developed using Python, FastAPI, and PostgreSQL on the backend and Vue.js and TailwindCSS for the frontend. AWS was used for hosting.
+    <main class="mx-auto max-w-5xl px-4 pb-16">
+        <section class="py-12 text-center sm:py-16">
+            <h1 class="text-4xl font-bold tracking-tight text-white sm:text-5xl">Call the {{ years.currentYear }} NFL season</h1>
+            <p class="mx-auto mt-4 max-w-2xl text-lg text-neutral-400">
+                NFL Pickems is a prediction game. Forecast the final standings of all eight divisions,
+                lock them in, and see how you stack up against your friends.
             </p>
-        </div>
-    </div>
+            <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                <router-link :to="auth.isAuthenticated ? '/SeasonPicks' : '/Login'"
+                             class="rounded-full bg-blue-600 px-6 py-3 font-semibold text-white hover:bg-blue-500">
+                    {{ auth.isAuthenticated ? 'Go to my picks' : 'Sign in to make your picks' }}
+                </router-link>
+                <router-link to="/Leaderboard"
+                             class="rounded-full border border-neutral-700 px-6 py-3 font-semibold text-neutral-200 hover:bg-neutral-800">
+                    View the leaderboard
+                </router-link>
+            </div>
+        </section>
 
+        <section class="grid gap-4 md:grid-cols-3" aria-label="How it works">
+            <article v-for="p in phases" :key="p.title" class="rounded-xl border border-neutral-800 bg-neutral-900 p-6">
+                <h2 class="text-lg font-semibold text-white">{{ p.title }}</h2>
+                <p class="mt-2 text-sm text-neutral-400">{{ p.intro }}</p>
+                <ol class="mt-4 list-decimal space-y-2 pl-5 text-sm text-neutral-300">
+                    <li v-for="s in p.steps" :key="s">{{ s }}</li>
+                </ol>
+            </article>
+        </section>
 
-
+        <p class="mt-10 text-center text-sm text-neutral-500">
+            Open source. Contribute on
+            <a class="underline hover:text-neutral-300" href="https://github.com/MPBunce/NFL-Pickems">GitHub</a>.
+            Built with Vue.js and TailwindCSS on the frontend and Go on the backend.
+        </p>
+    </main>
 </template>
